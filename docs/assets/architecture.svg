@@ -1,0 +1,435 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1760" height="1180" viewBox="0 0 1760 1180" role="img" aria-labelledby="t d">
+  <title id="t">ContextOS — System Architecture</title>
+  <desc id="d">Live deployment topology: React SPA on Vercel, Express API as a single Vercel function, retrieval and injection engine, memory engine, CockroachDB as relational + vector + graph store, multi-provider AI mesh, cron endpoints, and the GitHub Actions document worker with ingestion pipeline.</desc>
+
+  <defs>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1.3" cy="1.3" r="1.1" fill="#151928"/>
+    </pattern>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#12141f"/>
+      <stop offset="1" stop-color="#0b0d15"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#cdd4ff" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glowP" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#937eff" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#937eff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#6fa8ff" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#6fa8ff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="cs" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="6" stdDeviation="12" flood-color="#5865f2" flood-opacity=".12"/>
+    </filter>
+    <filter id="pg" x="-150%" y="-150%" width="400%" height="400%">
+      <feGaussianBlur stdDeviation="2.2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="aB" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto-start-reverse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#8fb7ff"/></marker>
+    <marker id="aV" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto-start-reverse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#b39dff"/></marker>
+    <marker id="aP" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto-start-reverse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#c9a6ff"/></marker>
+    <marker id="aD" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5" orient="auto-start-reverse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#6f7ba8"/></marker>
+    <style>
+      .f{font-family:Inter,'Segoe UI',system-ui,-apple-system,sans-serif}
+      .m{font-family:'JetBrains Mono','Cascadia Code','SF Mono',Consolas,monospace}
+      .title{font-size:15px;font-weight:600;fill:#e9ecfb;letter-spacing:.2px}
+      .sub{font-size:10px;fill:#8d93b8}
+      .body{font-size:10.5px;fill:#a9afd4}
+      .dim{font-size:9.5px;fill:#7d83a8}
+      .chip{font-size:9.5px;fill:#b6bce6}
+      .lane{font-size:12px;font-weight:700;fill:#b9c0f0;letter-spacing:1.5px}
+      .lbl{font-size:9.5px;paint-order:stroke;stroke:#000000;stroke-width:4px;stroke-linejoin:round}
+      .stat{font-size:8.5px;font-weight:600;letter-spacing:.8px}
+      .crB{fill:rgba(143,183,255,.08);stroke:rgba(143,183,255,.28)}
+      .crV{fill:rgba(179,157,255,.08);stroke:rgba(179,157,255,.28)}
+      .crP{fill:rgba(201,166,255,.08);stroke:rgba(201,166,255,.28)}
+      .crA{fill:rgba(255,212,121,.07);stroke:rgba(255,212,121,.30)}
+      .crG{fill:rgba(126,226,168,.07);stroke:rgba(126,226,168,.30)}
+    </style>
+  </defs>
+
+  <!-- ======== BACKDROP ======== -->
+  <rect width="1760" height="1180" fill="#000000"/>
+  <rect width="1760" height="1180" fill="url(#dots)"/>
+  <ellipse cx="320" cy="110" rx="560" ry="200" fill="url(#glowP)"/>
+  <ellipse cx="1480" cy="1060" rx="560" ry="220" fill="url(#glowB)"/>
+
+  <!-- ======== HEADER ======== -->
+  <g filter="url(#cs)">
+    <rect x="60" y="42" width="42" height="42" rx="11" fill="url(#card)" stroke="#2a3050"/>
+    <circle cx="74" cy="58" r="3.2" fill="#8fb7ff"/>
+    <circle cx="90" cy="52" r="2.6" fill="#b39dff"/>
+    <circle cx="88" cy="70" r="2.6" fill="#c9a6ff"/>
+    <circle cx="72" cy="74" r="2.2" fill="#7ee2a8"/>
+    <path d="M74,58 L90,52 M74,58 L88,70 M88,70 L72,74 M90,52 L88,70" stroke="#5b64a0" stroke-width="1"/>
+  </g>
+  <text x="118" y="66" class="f" font-size="26" font-weight="700" fill="#eef0ff" letter-spacing=".3">ContextOS</text>
+  <text x="118" y="88" class="f sub">System architecture · live deployment topology · persistent memory for AI agents</text>
+
+  <g class="m">
+    <line x1="1290" y1="50" x2="1320" y2="50" stroke="#8fb7ff" stroke-width="1.6"/>
+    <text x="1328" y="53" class="dim" fill="#9aa0c0">sync</text>
+    <line x1="1390" y1="50" x2="1420" y2="50" stroke="#b39dff" stroke-width="1.6" stroke-dasharray="5 4"/>
+    <text x="1428" y="53" class="dim" fill="#9aa0c0">async</text>
+    <line x1="1500" y1="50" x2="1530" y2="50" stroke="#c9a6ff" stroke-width="1.6" stroke-dasharray="2 5"/>
+    <text x="1538" y="53" class="dim" fill="#9aa0c0">AI call</text>
+    <circle cx="1296" cy="76" r="3" fill="#8fb7ff" filter="url(#pg)"/>
+    <text x="1308" y="79" class="dim" fill="#9aa0c0">packet</text>
+    <circle cx="1396" cy="76" r="3" fill="#7ee2a8"/>
+    <text x="1408" y="79" class="dim" fill="#9aa0c0">healthy</text>
+    <circle cx="1506" cy="76" r="3" fill="#ffd479"/>
+    <text x="1518" y="79" class="dim" fill="#9aa0c0">scheduled</text>
+  </g>
+  <line x1="48" y1="112" x2="1712" y2="112" stroke="#1a1d2c"/>
+
+  <!-- ======== LANE 1 : REQUEST PATH ======== -->
+  <rect x="48" y="140" width="1664" height="330" rx="16" fill="rgba(124,140,255,.02)" stroke="rgba(140,150,255,.10)"/>
+  <text x="72" y="170" class="f lane">01 · REQUEST PATH</text>
+  <text x="268" y="170" class="m dim">synchronous · retrieval p50 ≈ 200 ms</text>
+
+  <!-- A · Client -->
+  <g filter="url(#cs)">
+    <rect x="72" y="210" width="296" height="230" rx="14" fill="url(#card)" stroke="#262b45"/>
+    <rect x="73" y="211" width="294" height="1.5" fill="url(#sheen)"/>
+    <rect x="92" y="230" width="26" height="26" rx="7" class="crB"/>
+    <text x="105" y="247" class="m" font-size="10" fill="#8fb7ff" text-anchor="middle">&lt;/&gt;</text>
+    <text x="130" y="242" class="f title">Client</text>
+    <text x="130" y="258" class="f sub">React 18 · Vite SPA · Vercel static</text>
+    <circle cx="322" cy="236" r="3.2" fill="#7ee2a8"><animate attributeName="opacity" values="1;.35;1" dur="2.8s" repeatCount="indefinite"/></circle>
+    <text x="330" y="239" class="m stat" fill="#7ee2a8">LIVE</text>
+    <line x1="92" y1="272" x2="348" y2="272" stroke="#1c2030"/>
+    <g class="m chip">
+      <rect x="92" y="286" width="54" height="20" rx="6" class="crB"/><text x="119" y="299.5" text-anchor="middle">/cortex</text>
+      <rect x="154" y="286" width="43" height="20" rx="6" class="crB"/><text x="175.5" y="299.5" text-anchor="middle">/dive</text>
+      <rect x="205" y="286" width="60" height="20" rx="6" class="crB"/><text x="235" y="299.5" text-anchor="middle">/archive</text>
+      <rect x="273" y="286" width="65" height="20" rx="6" class="crB"/><text x="305.5" y="299.5" text-anchor="middle">/settings</text>
+    </g>
+    <text x="92" y="330" class="m body">poll: jobs 3s · reminders 60s</text>
+    <text x="92" y="350" class="m body">stats 30s · upload ≤ 50 MB</text>
+    <text x="92" y="370" class="m body">rewrite /* → /index.html</text>
+    <text x="92" y="390" class="m dim">auth: JWT · protected routes</text>
+  </g>
+
+  <!-- B · Vercel Function -->
+  <g filter="url(#cs)">
+    <rect x="428" y="210" width="372" height="230" rx="14" fill="url(#card)" stroke="#262b45"/>
+    <rect x="429" y="211" width="370" height="1.5" fill="url(#sheen)"/>
+    <rect x="448" y="230" width="26" height="26" rx="7" class="crV"/>
+    <text x="461" y="247" class="m" font-size="11" fill="#b39dff" text-anchor="middle">λ</text>
+    <text x="486" y="242" class="f title">Vercel Function</text>
+    <text x="486" y="258" class="f sub">Express app · api/index.ts · single fn</text>
+    <circle cx="742" cy="236" r="3.2" fill="#7ee2a8"><animate attributeName="opacity" values="1;.35;1" dur="3.1s" repeatCount="indefinite"/></circle>
+    <text x="750" y="239" class="m stat" fill="#7ee2a8">LIVE</text>
+    <line x1="448" y1="272" x2="780" y2="272" stroke="#1c2030"/>
+    <text x="448" y="292" class="m body">maxDuration 60s · ensureReady() singleton</text>
+    <text x="448" y="310" class="m dim">schema init skipped on Vercel · 503 on fail</text>
+    <g class="m chip">
+      <rect x="448" y="324" width="38" height="20" rx="6" class="crV"/><text x="467" y="337.5" text-anchor="middle">chat</text>
+      <rect x="494" y="324" width="65" height="20" rx="6" class="crV"/><text x="526.5" y="337.5" text-anchor="middle">documents</text>
+      <rect x="567" y="324" width="60" height="20" rx="6" class="crV"/><text x="597" y="337.5" text-anchor="middle">memories</text>
+      <rect x="635" y="324" width="60" height="20" rx="6" class="crV"/><text x="665" y="337.5" text-anchor="middle">sessions</text>
+      <rect x="703" y="324" width="43" height="20" rx="6" class="crV"/><text x="724.5" y="337.5" text-anchor="middle">users</text>
+      <rect x="448" y="350" width="65" height="20" rx="6" class="crV"/><text x="480.5" y="363.5" text-anchor="middle">reminders</text>
+      <rect x="521" y="350" width="60" height="20" rx="6" class="crV"/><text x="551" y="363.5" text-anchor="middle">settings</text>
+      <rect x="589" y="350" width="48" height="20" rx="6" class="crV"/><text x="613" y="363.5" text-anchor="middle">export</text>
+      <rect x="645" y="350" width="48" height="20" rx="6" class="crV"/><text x="669" y="363.5" text-anchor="middle">health</text>
+      <rect x="701" y="350" width="38" height="20" rx="6" class="crV"/><text x="720" y="363.5" text-anchor="middle">demo</text>
+    </g>
+    <text x="448" y="394" class="m body">helmet · cors · json ≤ 10 MB</text>
+    <text x="448" y="412" class="m dim">timing warn &gt; 5s · errors masked in prod</text>
+  </g>
+
+  <!-- C · Retrieval & Injection -->
+  <g filter="url(#cs)">
+    <rect x="860" y="210" width="424" height="230" rx="14" fill="url(#card)" stroke="#262b45"/>
+    <rect x="861" y="211" width="422" height="1.5" fill="url(#sheen)"/>
+    <rect x="880" y="230" width="26" height="26" rx="7" class="crP"/>
+    <text x="893" y="247" class="m" font-size="11" fill="#c9a6ff" text-anchor="middle">⇄</text>
+    <text x="918" y="242" class="f title">Retrieval &amp; Injection</text>
+    <text x="918" y="258" class="f sub">sync · per chat message</text>
+    <circle cx="1216" cy="236" r="3.2" fill="#8fb7ff"><animate attributeName="opacity" values="1;.35;1" dur="2.5s" repeatCount="indefinite"/></circle>
+    <text x="1224" y="239" class="m stat" fill="#8fb7ff">ACTIVE</text>
+    <line x1="880" y1="272" x2="1264" y2="272" stroke="#1c2030"/>
+    <g class="m">
+      <rect x="880" y="281" width="14" height="14" rx="4" class="crP"/><text x="887" y="291.5" font-size="9" fill="#c9a6ff" text-anchor="middle">1</text>
+      <text x="902" y="292" class="body">query analysis · intent + specificity</text>
+      <rect x="880" y="301" width="14" height="14" rx="4" class="crP"/><text x="887" y="311.5" font-size="9" fill="#c9a6ff" text-anchor="middle">2</text>
+      <text x="902" y="312" class="body">hybrid search: vector · ILIKE · graph 2-hop</text>
+      <rect x="880" y="321" width="14" height="14" rx="4" class="crP"/><text x="887" y="331.5" font-size="9" fill="#c9a6ff" text-anchor="middle">3</text>
+      <text x="902" y="332" class="body">score = .45·sem + .30·str + .25·rec (+.12·conn)</text>
+      <rect x="880" y="341" width="14" height="14" rx="4" class="crP"/><text x="887" y="351.5" font-size="9" fill="#c9a6ff" text-anchor="middle">4</text>
+      <text x="902" y="352" class="body">gate: semantic ≥ .12 or text ≥ .50 · chitchat off</text>
+      <rect x="880" y="361" width="14" height="14" rx="4" class="crP"/><text x="887" y="371.5" font-size="9" fill="#c9a6ff" text-anchor="middle">5</text>
+      <text x="902" y="372" class="body">forgetting budget ≤ 20 · source cap 60%</text>
+      <rect x="880" y="381" width="14" height="14" rx="4" class="crP"/><text x="887" y="391.5" font-size="9" fill="#c9a6ff" text-anchor="middle">6</text>
+      <text x="902" y="392" class="body">context block + memory trace → response</text>
+    </g>
+    <text x="1264" y="424" class="m dim" text-anchor="end">p50 ≈ 200 ms</text>
+  </g>
+
+  <!-- D · AI Provider Mesh -->
+  <g filter="url(#cs)">
+    <rect x="1344" y="210" width="344" height="230" rx="14" fill="url(#card)" stroke="#262b45"/>
+    <rect x="1345" y="211" width="342" height="1.5" fill="url(#sheen)"/>
+    <rect x="1364" y="230" width="26" height="26" rx="7" class="crP"/>
+    <text x="1377" y="247" class="m" font-size="11" fill="#e3a6ff" text-anchor="middle">✦</text>
+    <text x="1402" y="242" class="f title">AI Provider Mesh</text>
+    <text x="1402" y="258" class="f sub">fallback chain · per-task model URIs</text>
+    <circle cx="1642" cy="236" r="3.2" fill="#7ee2a8"><animate attributeName="opacity" values="1;.35;1" dur="3.4s" repeatCount="indefinite"/></circle>
+    <text x="1650" y="239" class="m stat" fill="#7ee2a8">READY</text>
+    <line x1="1364" y1="272" x2="1668" y2="272" stroke="#1c2030"/>
+    <g class="m chip">
+      <rect x="1364" y="284" width="48" height="20" rx="6" class="crP"/><text x="1388" y="297.5" text-anchor="middle">google</text>
+      <text x="1418" y="298" fill="#6f7ba8" font-size="10">→</text>
+      <rect x="1430" y="284" width="65" height="20" rx="6" class="crP"/><text x="1462.5" y="297.5" text-anchor="middle">sambanova</text>
+      <text x="1501" y="298" fill="#6f7ba8" font-size="10">→</text>
+      <rect x="1513" y="284" width="54" height="20" rx="6" class="crP"/><text x="1540" y="297.5" text-anchor="middle">mistral</text>
+      <rect x="1364" y="310" width="38" height="20" rx="6" class="crP"/><text x="1383" y="323.5" text-anchor="middle">groq</text>
+      <text x="1408" y="324" fill="#6f7ba8" font-size="10">→</text>
+      <rect x="1420" y="310" width="48" height="20" rx="6" class="crP"/><text x="1444" y="323.5" text-anchor="middle">nvidia</text>
+      <text x="1474" y="324" fill="#6f7ba8" font-size="10">→</text>
+      <rect x="1486" y="310" width="54" height="20" rx="6" class="crP"/><text x="1513" y="323.5" text-anchor="middle">bedrock</text>
+    </g>
+    <text x="1364" y="352" class="m body">cooldown 45s · backoff retries</text>
+    <text x="1364" y="370" class="m body">embed: titan-v2 · 1024-d · cache 500</text>
+    <text x="1364" y="388" class="m body">strict mode · provider://model?region</text>
+    <text x="1364" y="406" class="m dim">health: parallel checks · 15s timeout</text>
+  </g>
+
+  <!-- ======== LANE 2 : MEMORY + STATE ======== -->
+  <rect x="48" y="500" width="1664" height="330" rx="16" fill="rgba(124,140,255,.02)" stroke="rgba(140,150,255,.10)"/>
+  <text x="72" y="530" class="f lane">02 · MEMORY + STATE</text>
+  <text x="272" y="530" class="m dim">single cluster · three roles · durable queue</text>
+
+  <!-- E · Memory Engine -->
+  <g filter="url(#cs)">
+    <rect x="72" y="548" width="420" height="252" rx="14" fill="url(#card)" stroke="#262b45"/>
+    <rect x="73" y="549" width="418" height="1.5" fill="url(#sheen)"/>
+    <rect x="92" y="568" width="26" height="26" rx="7" class="crB"/>
+    <text x="105" y="585" class="m" font-size="11" fill="#8fb7ff" text-anchor="middle">◐</text>
+    <text x="130" y="580" class="f title">Memory Engine</text>
+    <text x="130" y="596" class="f sub">decay · reinforcement · budget</text>
+    <line x1="92" y1="610" x2="472" y2="610" stroke="#1c2030"/>
+    <text x="92" y="634" class="m body">s(t) = s0 · (1 − r)^days</text>
+    <text x="92" y="652" class="m body">r = .10 / .15 / .20 by importance ≥8 / ≥5</text>
+    <text x="92" y="670" class="m body">access: s' = 0.7·s + 0.3 · clamp [0,1]</text>
+    <rect x="92" y="688" width="110" height="14" rx="3" fill="#8fb7ff" opacity=".85"/>
+    <rect x="204" y="688" width="110" height="14" rx="3" fill="#b39dff" opacity=".8"/>
+    <rect x="316" y="688" width="110" height="14" rx="3" fill="#ffd479" opacity=".75"/>
+    <rect x="428" y="688" width="34" height="14" rx="3" fill="#3a3f55"/>
+    <g class="m" font-size="8.5" fill="#9aa0c0" text-anchor="middle">
+      <text x="147" y="716">≥ .70</text><text x="147" y="728" fill="#7d83a8">strong</text>
+      <text x="259" y="716">.40–.70</text><text x="259" y="728" fill="#7d83a8">fading</text>
+      <text x="371" y="716">.10–.40</text><text x="371" y="728" fill="#7d83a8">critical</text>
+      <text x="445" y="716">&lt; .10</text><text x="445" y="728" fill="#7d83a8">forgotten</text>
+    </g>
+    <text x="92" y="762" class="m body">reminders: importance ≥7 · 24h · top 5</text>
+    <text x="92" y="780" class="m dim">budget: 20 → 16 → 12 as specificity rises</text>
+  </g>
+
+  <!-- F · CockroachDB -->
+  <g filter="url(#cs)">
+    <rect x="552" y="548" width="700" height="252" rx="14" fill="url(#card)" stroke="#262b45"/>
+    <rect x="553" y="549" width="698" height="1.5" fill="url(#sheen)"/>
+    <rect x="572" y="568" width="26" height="26" rx="7" class="crB"/>
+    <text x="585" y="585" class="m" font-size="11" fill="#8fb7ff" text-anchor="middle">▦</text>
+    <text x="610" y="580" class="f title">CockroachDB</text>
+    <text x="610" y="596" class="f sub">one cluster · relational + vector + graph</text>
+    <circle cx="1196" cy="574" r="3.2" fill="#7ee2a8"><animate attributeName="opacity" values="1;.35;1" dur="2.9s" repeatCount="indefinite"/></circle>
+    <text x="1204" y="577" class="m stat" fill="#7ee2a8">LIVE</text>
+    <line x1="572" y1="610" x2="1232" y2="610" stroke="#1c2030"/>
+    <g class="m chip">
+      <rect x="572" y="622" width="74" height="20" rx="6" class="crB"/><text x="609" y="635.5" text-anchor="middle">RELATIONAL</text>
+      <rect x="654" y="622" width="86" height="20" rx="6" class="crV"/><text x="697" y="635.5" text-anchor="middle">VECTOR(1024)</text>
+      <rect x="748" y="622" width="43" height="20" rx="6" class="crP"/><text x="769.5" y="635.5" text-anchor="middle">GRAPH</text>
+      <rect x="799" y="622" width="152" height="20" rx="6" class="crA"/><text x="875" y="635.5" text-anchor="middle" fill="#ffd479">processing_jobs = queue</text>
+    </g>
+    <g class="m chip">
+      <rect x="572" y="654" width="54" height="20" rx="6" class="crB"/><text x="599" y="667.5" text-anchor="middle">buckets</text>
+      <rect x="634" y="654" width="82" height="20" rx="6" class="crB"/><text x="675" y="667.5" text-anchor="middle">bucket_items</text>
+      <rect x="724" y="654" width="71" height="20" rx="6" class="crV"/><text x="759.5" y="667.5" text-anchor="middle">embeddings</text>
+      <rect x="803" y="654" width="88" height="20" rx="6" class="crP"/><text x="847" y="667.5" text-anchor="middle">relationships</text>
+      <rect x="899" y="654" width="65" height="20" rx="6" class="crB"/><text x="931.5" y="667.5" text-anchor="middle">documents</text>
+      <rect x="572" y="682" width="100" height="20" rx="6" class="crA"/><text x="622" y="695.5" text-anchor="middle">processing_jobs</text>
+      <rect x="680" y="682" width="94" height="20" rx="6" class="crA"/><text x="727" y="695.5" text-anchor="middle">uploaded_files</text>
+      <rect x="782" y="682" width="65" height="20" rx="6" class="crB"/><text x="814.5" y="695.5" text-anchor="middle">reminders</text>
+      <rect x="855" y="682" width="94" height="20" rx="6" class="crB"/><text x="902" y="695.5" text-anchor="middle">contradictions</text>
+      <rect x="957" y="682" width="94" height="20" rx="6" class="crP"/><text x="1004" y="695.5" text-anchor="middle">document_links</text>
+      <rect x="572" y="710" width="60" height="20" rx="6" class="crB"/><text x="602" y="723.5" text-anchor="middle">sessions</text>
+      <rect x="640" y="710" width="60" height="20" rx="6" class="crB"/><text x="670" y="723.5" text-anchor="middle">messages</text>
+      <rect x="708" y="710" width="43" height="20" rx="6" class="crB"/><text x="729.5" y="723.5" text-anchor="middle">users</text>
+      <rect x="759" y="710" width="71" height="20" rx="6" class="crB"/><text x="794.5" y="723.5" text-anchor="middle">raw_chunks</text>
+    </g>
+    <text x="860" y="724" class="m dim" fill="#c9a6ff">VECTOR(1024) · cosine &lt;=&gt;</text>
+    <text x="572" y="756" class="m body">idx_embeddings_vector · ANN search · serializable isolation</text>
+    <text x="572" y="776" class="m dim">retry on 40001 · pool 10–20 · slow query warn &gt; 1s</text>
+  </g>
+
+  <!-- G · Cron Endpoints -->
+  <g filter="url(#cs)">
+    <rect x="1312" y="548" width="376" height="252" rx="14" fill="url(#card)" stroke="#262b45"/>
+    <rect x="1313" y="549" width="374" height="1.5" fill="url(#sheen)"/>
+    <rect x="1332" y="568" width="26" height="26" rx="7" class="crA"/>
+    <text x="1345" y="585" class="m" font-size="11" fill="#ffd479" text-anchor="middle">◷</text>
+    <text x="1370" y="580" class="f title">Cron Endpoints</text>
+    <text x="1370" y="596" class="f sub">Vercel cron · same backend project</text>
+    <circle cx="1634" cy="574" r="3.2" fill="#ffd479"><animate attributeName="opacity" values="1;.35;1" dur="3.6s" repeatCount="indefinite"/></circle>
+    <text x="1642" y="577" class="m stat" fill="#ffd479">CRON</text>
+    <line x1="1332" y1="610" x2="1668" y2="610" stroke="#1c2030"/>
+    <text x="1332" y="636" class="m body">/api/cron/decay-scan</text>
+    <text x="1332" y="650" class="m dim">→ strength scan · tier crossings</text>
+    <text x="1332" y="676" class="m body">/api/cron/reminders</text>
+    <text x="1332" y="690" class="m dim">→ critical memories · notify</text>
+    <text x="1332" y="716" class="m body">/api/cron/sandbox-sweep</text>
+    <text x="1332" y="730" class="m dim">→ delete expired sandbox users</text>
+    <text x="1332" y="764" class="m dim">sweep: CRON_SECRET bearer (optional)</text>
+    <text x="1332" y="780" class="m dim" fill="#c9a06a">decay + reminders: open endpoints</text>
+  </g>
+
+  <!-- ======== LANE 3 : DOCUMENT JOB PATH ======== -->
+  <rect x="48" y="860" width="1664" height="260" rx="16" fill="rgba(124,140,255,.02)" stroke="rgba(140,150,255,.10)"/>
+  <text x="72" y="890" class="f lane">03 · DOCUMENT JOB PATH</text>
+  <text x="300" y="890" class="m dim">asynchronous · every 5 min · single-run drain</text>
+
+  <!-- H · GitHub Actions -->
+  <g filter="url(#cs)">
+    <rect x="72" y="906" width="296" height="190" rx="14" fill="url(#card)" stroke="#262b45"/>
+    <rect x="73" y="907" width="294" height="1.5" fill="url(#sheen)"/>
+    <rect x="92" y="926" width="26" height="26" rx="7" class="crA"/>
+    <text x="105" y="943" class="m" font-size="11" fill="#ffd479" text-anchor="middle">↻</text>
+    <text x="130" y="938" class="f title">GitHub Actions</text>
+    <text x="130" y="954" class="f sub">worker.yml · scheduled runner</text>
+    <circle cx="322" cy="932" r="3.2" fill="#ffd479"><animate attributeName="opacity" values="1;.35;1" dur="3.2s" repeatCount="indefinite"/></circle>
+    <text x="330" y="935" class="m stat" fill="#ffd479">CRON</text>
+    <line x1="92" y1="968" x2="348" y2="968" stroke="#1c2030"/>
+    <text x="92" y="992" class="m body">cron: */5 * * * *</text>
+    <text x="92" y="1010" class="m body">ubuntu · node 20 · 15 min cap</text>
+    <text x="92" y="1028" class="m body">npm ci → worker --single-run</text>
+    <rect x="92" y="1046" width="176" height="20" rx="6" class="crA"/>
+    <text x="180" y="1059.5" class="m chip" text-anchor="middle" fill="#ffd479">sambanova extraction pinned</text>
+  </g>
+
+  <!-- I · Worker -->
+  <g filter="url(#cs)">
+    <rect x="428" y="906" width="372" height="190" rx="14" fill="url(#card)" stroke="#262b45"/>
+    <rect x="429" y="907" width="370" height="1.5" fill="url(#sheen)"/>
+    <rect x="448" y="926" width="26" height="26" rx="7" class="crV"/>
+    <text x="461" y="943" class="m" font-size="10" fill="#b39dff" text-anchor="middle">▶</text>
+    <text x="486" y="938" class="f title">Document Worker</text>
+    <text x="486" y="954" class="f sub">drains queue · exits when empty</text>
+    <circle cx="742" cy="932" r="3.2" fill="#b39dff"><animate attributeName="opacity" values="1;.35;1" dur="2.6s" repeatCount="indefinite"/></circle>
+    <text x="750" y="935" class="m stat" fill="#b39dff">POLL</text>
+    <line x1="448" y1="968" x2="780" y2="968" stroke="#1c2030"/>
+    <text x="448" y="992" class="m body">claim: FOR UPDATE SKIP LOCKED</text>
+    <text x="448" y="1010" class="m body">picked → parsing 10% → extracting 40%</text>
+    <text x="448" y="1028" class="m body">→ complete 100% · failed = terminal</text>
+    <text x="448" y="1046" class="m body">sha256 dedup · dbupload: bytes · cleanup</text>
+    <text x="448" y="1064" class="m dim">result JSONB · defensive normalization</text>
+  </g>
+
+  <!-- J · Ingestion Pipeline -->
+  <g filter="url(#cs)">
+    <rect x="860" y="906" width="424" height="190" rx="14" fill="url(#card)" stroke="#262b45"/>
+    <rect x="861" y="907" width="422" height="1.5" fill="url(#sheen)"/>
+    <rect x="880" y="926" width="26" height="26" rx="7" class="crP"/>
+    <text x="893" y="943" class="m" font-size="11" fill="#c9a6ff" text-anchor="middle">≡</text>
+    <text x="918" y="938" class="f title">Ingestion Pipeline</text>
+    <text x="918" y="954" class="f sub">job path · per document</text>
+    <line x1="880" y1="968" x2="1264" y2="968" stroke="#1c2030"/>
+    <text x="880" y="992" class="m body">parse → sections ≤ 8k chars · single call &lt; 6k</text>
+    <text x="880" y="1014" class="m body">extract → quality gates → embed 1024-d batch</text>
+    <text x="880" y="1036" class="m body">merge buckets → edges → correlation</text>
+    <text x="880" y="1064" class="m dim">≤ 80 concepts · importance ≥ 4 · related ≤ 4</text>
+  </g>
+
+  <!-- K · Job Results -->
+  <g filter="url(#cs)">
+    <rect x="1344" y="906" width="344" height="190" rx="14" fill="url(#card)" stroke="#262b45"/>
+    <rect x="1345" y="907" width="342" height="1.5" fill="url(#sheen)"/>
+    <rect x="1364" y="926" width="26" height="26" rx="7" class="crG"/>
+    <text x="1377" y="943" class="m" font-size="11" fill="#7ee2a8" text-anchor="middle">✓</text>
+    <text x="1402" y="938" class="f title">Job Results</text>
+    <text x="1402" y="954" class="f sub">telemetry → processing_jobs.result</text>
+    <line x1="1364" y1="968" x2="1668" y2="968" stroke="#1c2030"/>
+    <g class="m chip">
+      <rect x="1364" y="984" width="60" height="20" rx="6" class="crG"/><text x="1394" y="997.5" text-anchor="middle">concepts</text>
+      <rect x="1432" y="984" width="48" height="20" rx="6" class="crG"/><text x="1456" y="997.5" text-anchor="middle">merges</text>
+      <rect x="1488" y="984" width="43" height="20" rx="6" class="crG"/><text x="1509.5" y="997.5" text-anchor="middle">edges</text>
+      <rect x="1539" y="984" width="60" height="20" rx="6" class="crA"/><text x="1569" y="997.5" text-anchor="middle">warnings</text>
+    </g>
+    <text x="1364" y="1026" class="m body">duplicate → complete · 0 AI calls</text>
+    <text x="1364" y="1044" class="m body">aiCalls · sectionCount · accepted</text>
+    <text x="1364" y="1062" class="m dim">failed: error surfaced · no DLQ</text>
+  </g>
+
+  <!-- ======== CONNECTORS ======== -->
+  <g fill="none">
+    <path id="pAB" d="M368,325 L428,325" stroke="#8fb7ff" stroke-width="1.6" marker-end="url(#aB)"/>
+    <path id="pBC" d="M800,325 L860,325" stroke="#8fb7ff" stroke-width="1.6" marker-end="url(#aB)"/>
+    <path id="pCD" d="M1284,325 L1344,325" stroke="#c9a6ff" stroke-width="1.6" stroke-dasharray="2 5" marker-end="url(#aP)">
+      <animate attributeName="stroke-dashoffset" values="0;-14" dur="1.6s" repeatCount="indefinite"/>
+    </path>
+    <path id="pRet" d="M940,440 L940,450 Q940,456 934,456 L226,456 Q220,456 220,450 L220,440" stroke="#8fb7ff" stroke-width="1.2" opacity=".38" marker-end="url(#aD)"/>
+    <path id="pCF" d="M1150,440 L1150,548" stroke="#8fb7ff" stroke-width="1.6" marker-start="url(#aB)" marker-end="url(#aB)"/>
+    <path id="pEnq" d="M560,440 L560,478 Q560,486 568,486 L602,486 Q610,486 610,494 L610,548" stroke="#b39dff" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#aV)">
+      <animate attributeName="stroke-dashoffset" values="0;-18" dur="1.2s" repeatCount="indefinite"/>
+    </path>
+    <path id="pEF" d="M492,660 L552,660" stroke="#8fb7ff" stroke-width="1.6" marker-start="url(#aB)" marker-end="url(#aB)"/>
+    <path id="pCron" d="M1500,800 L1500,812 Q1500,818 1494,818 L288,818 Q282,818 282,812 L282,800" stroke="#b39dff" stroke-width="1.3" opacity=".55" stroke-dasharray="5 4" marker-end="url(#aV)"/>
+    <path id="pClaim" d="M614,906 L614,800" stroke="#b39dff" stroke-width="1.5" stroke-dasharray="5 4" marker-start="url(#aV)" marker-end="url(#aV)">
+      <animate attributeName="stroke-dashoffset" values="0;-18" dur="1.2s" repeatCount="indefinite"/>
+    </path>
+    <path id="pWrite" d="M1072,906 L1072,800" stroke="#8fb7ff" stroke-width="1.6" marker-end="url(#aB)"/>
+    <path id="pHI" d="M368,1000 L428,1000" stroke="#b39dff" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#aV)">
+      <animate attributeName="stroke-dashoffset" values="0;-18" dur="1.2s" repeatCount="indefinite"/>
+    </path>
+    <path id="pIJ" d="M800,1000 L860,1000" stroke="#b39dff" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#aV)">
+      <animate attributeName="stroke-dashoffset" values="0;-18" dur="1.2s" repeatCount="indefinite"/>
+    </path>
+    <path id="pJK" d="M1284,1000 L1344,1000" stroke="#b39dff" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#aV)"/>
+    <path id="pAI" d="M1180,1096 L1180,1128 Q1180,1136 1188,1136 L1722,1136 Q1730,1136 1730,1128 L1730,408 Q1730,400 1722,400 L1688,400" stroke="#c9a6ff" stroke-width="1.4" stroke-dasharray="2 5" opacity=".8" marker-end="url(#aP)">
+      <animate attributeName="stroke-dashoffset" values="0;-14" dur="1.6s" repeatCount="indefinite"/>
+    </path>
+  </g>
+
+  <!-- connector labels -->
+  <g class="m lbl">
+    <text x="398" y="313" text-anchor="middle" fill="#8fb7ff">HTTPS</text>
+    <text x="830" y="313" text-anchor="middle" fill="#8fb7ff">chat</text>
+    <text x="1314" y="313" text-anchor="middle" fill="#c9a6ff">AI · embed</text>
+    <text x="580" y="452" text-anchor="middle" fill="#8fb7ff" opacity=".8">response + memory trace</text>
+    <text x="1160" y="500" fill="#8fb7ff">hybrid search ↕ reinforce</text>
+    <text x="622" y="516" fill="#b39dff">enqueue job + bytes</text>
+    <text x="522" y="648" text-anchor="middle" fill="#8fb7ff">scan · read</text>
+    <text x="890" y="813" text-anchor="middle" fill="#b39dff" opacity=".85">scheduled scans → memory engine</text>
+    <text x="626" y="856" fill="#b39dff">claim · SKIP LOCKED</text>
+    <text x="1084" y="856" fill="#8fb7ff">buckets · embeddings · edges</text>
+    <text x="398" y="988" text-anchor="middle" fill="#b39dff">run</text>
+    <text x="830" y="988" text-anchor="middle" fill="#b39dff">job</text>
+    <text x="1314" y="988" text-anchor="middle" fill="#b39dff">result</text>
+    <text x="1450" y="1131" text-anchor="middle" fill="#c9a6ff">AI calls · extraction + embeddings</text>
+    <text x="1744" y="760" fill="#c9a6ff" opacity=".65" transform="rotate(-90 1744 760)" text-anchor="middle">provider://model · fallback + cooldown</text>
+  </g>
+
+  <!-- ======== PACKET PULSES ======== -->
+  <g filter="url(#pg)">
+    <circle r="2.6" fill="#8fb7ff"><animateMotion dur="2.2s" repeatCount="indefinite"><mpath xlink:href="#pAB" href="#pAB"/></animateMotion></circle>
+    <circle r="2.6" fill="#8fb7ff"><animateMotion dur="2.2s" begin="0.5s" repeatCount="indefinite"><mpath xlink:href="#pBC" href="#pBC"/></animateMotion></circle>
+    <circle r="2.6" fill="#c9a6ff"><animateMotion dur="2.4s" begin="0.9s" repeatCount="indefinite"><mpath xlink:href="#pCD" href="#pCD"/></animateMotion></circle>
+    <circle r="2.6" fill="#8fb7ff"><animateMotion dur="3s" begin="0.3s" repeatCount="indefinite"><mpath xlink:href="#pCF" href="#pCF"/></animateMotion></circle>
+    <circle r="2.6" fill="#8fb7ff"><animateMotion dur="2.8s" begin="1.2s" repeatCount="indefinite"><mpath xlink:href="#pWrite" href="#pWrite"/></animateMotion></circle>
+    <circle r="2.6" fill="#b39dff"><animateMotion dur="3.2s" begin="0.6s" repeatCount="indefinite"><mpath xlink:href="#pClaim" href="#pClaim"/></animateMotion></circle>
+    <circle r="2.6" fill="#b39dff"><animateMotion dur="2.4s" begin="0.2s" repeatCount="indefinite"><mpath xlink:href="#pHI" href="#pHI"/></animateMotion></circle>
+    <circle r="2.8" fill="#c9a6ff"><animateMotion dur="6s" repeatCount="indefinite"><mpath xlink:href="#pAI" href="#pAI"/></animateMotion></circle>
+  </g>
+
+  <!-- ======== FOOTER ======== -->
+  <line x1="48" y1="1150" x2="1712" y2="1150" stroke="#161927"/>
+  <text x="48" y="1170" class="m dim">contextos · docs/assets/architecture.svg · live path: Vercel × GitHub Actions × CockroachDB</text>
+  <text x="1712" y="1170" class="m dim" text-anchor="end">AWS SAM stack = alternate deployment · not live</text>
+</svg>

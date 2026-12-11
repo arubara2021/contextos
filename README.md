@@ -1,528 +1,109 @@
 ﻿# ContextOS
 
-A persistent, decaying memory layer for AI agents that extracts concepts from documents and conversations, stores them in a connected knowledge graph, and retrieves relevant memories using vector, lexical, and graph-based search with time-based strength modeling.
+A persistent, decaying memory layer for AI assistants. Documents and conversations are distilled once into structured concepts, stored as a knowledge graph in CockroachDB, and retrieved at chat time through vector, lexical, and graph search with strength-based forgetting.
 
+![System architecture](docs/assets/architecture.svg)
 
-## Overview
+![License](https://img.shields.io/badge/License-MIT-blue.svg)
+![Node](https://img.shields.io/badge/Node-%3E%3D20-339933?logo=nodedotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
+![CockroachDB](https://img.shields.io/badge/CockroachDB-relational%20%2B%20vector-4E7FFF)
+![Runtime](https://img.shields.io/badge/Runtime-Vercel%20%2B%20GitHub%20Actions-black?logo=vercel&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-Jest-99424F?logo=jest&logoColor=white)
 
-Language models do not retain information across sessions. Every conversation starts from scratch. Retrieval Augmented Generation systems attempt to address this by storing raw text chunks in a vector database and retrieving them by semantic similarity at query time. This approach has known limitations. Raw chunks are unstructured, retrieval depends entirely on embedding similarity, and all stored data is treated as permanently and equally relevant regardless of how old or frequently used it is.
+## The problem
 
-ContextOS takes a different approach. Instead of storing raw text chunks and matching them at query time, ContextOS processes each document or conversation exactly once through an AI extraction step. This step produces structured conceptual nodes with labels, definitions, types, importance scores, and relationships. These concepts are stored as persistent memories in a knowledge graph, embedded for semantic search, and connected through typed relationship edges.
+LLM conversations start from zero every session. Chunk-based RAG stores raw text, retrieves by similarity alone, and treats everything as equally relevant forever. ContextOS instead extracts named concepts with definitions, types, importance, and relationships, then lets each memory age: strength decays on an importance-based curve, access reinforces it, and a bounded budget decides what reaches the model.
 
-Retrieval combines three parallel search strategies: vector similarity, lexical pattern matching, and graph traversal. Results are merged, scored against multiple signals including memory strength and recency, and assembled into a bounded context block. Every memory maintains a strength value that decays over time based on importance. Memories that are accessed are reinforced. Memories that are never retrieved fade and are eventually excluded from active search or moved to cold storage.
+## System flow
 
-The system stores all data in a single CockroachDB instance that serves as both a relational database and a vector store, using distributed vector indexes for approximate nearest neighbor search.
+1. **Ingest.** Uploads land in `uploaded_files`, queue in `processing_jobs`, and a GitHub Actions worker parses, sections, extracts concepts, embeds them, and writes buckets, items, embeddings, and relationship edges.
+2. **Store.** One CockroachDB cluster serves as relational store, vector store (`VECTOR(1024)` with a native vector index), and graph store.
+3. **Retrieve.** Each chat message runs query analysis, then vector + ILIKE lexical + single-hop graph expansion, scored by semantic match, strength, recency, and connectivity, filtered by an injection suppression gate and a forgetting budget of at most 20 memories.
+4. **Age.** A decay scan recomputes strength, reminders surface critical memories, and injected memories are reinforced on use.
 
-## Architecture
+Live runtime: Vercel (React SPA plus one Express serverless function), GitHub Actions worker on a 5-minute cron with upload-triggered dispatch, CockroachDB. Multi-provider LLM routing covers Google, Groq, SambaNova, Mistral, NVIDIA, Bedrock, and Ollama with cooldown-based fallback.
 
-```
-    Documents                    Conversations
-        |                            |
-        v                            v
-  Document Ingestion           Chat Retrieval
-        |                            |
-        v                            v
-  Parse and Normalize          Query Analysis
-        |                            |
-        v                            v
-  Structural Analysis          Three Parallel Searches
-        |                     (Vector | Text | Graph)
-        v                            |
-  Single AI Extraction               v
-        |                      Score and Assemble
-        v                            |
-  Generate Embeddings                v
-        |                      Context Injection
-        v                            |
-  Store Buckets and                  v
-  Build Relationships          AI Model Response
-        |                            |
-        v                            v
-  Vector Index Update          Response to User
-        |                            |
-        +-------->  Knowledge  <-----+
-        |               Store        |
-        |                  |         |
-        |                  |    Chat Buffer
-        |                  |         |
-        |                  |    Conversation
-        |                  |    Ingestion (async)
-        |                  |         |
-        |                  v         |
-        +-------->  Retrieval  <-----+
-                           |
-                           v
-                   Relevance Scoring
-                           |
-                           v
-                   Context Assembly
-                           |
-                           v
-                   AI Model Response
+## Quickstart
 
-        Memory Decay Path:
-
-        Background Scan (every 4 hours)
-                    |
-                    v
-        Compute current strength for all memories
-                    |
-           +--------+--------+
-           |        |        |
-           v        v        v
-        Strong   Fading   Forgotten
-        (stay)  (remind)  (cold store)
-```
-
-**Ingestion Layer.** Handles document parsing, text normalization, domain detection, structural analysis for large documents, AI concept extraction, embedding generation, bucket creation with deduplication, relationship storage, and vector index updates. Conversation ingestion follows the same storage pipeline but runs asynchronously after a session ends.
-
-**Knowledge Layer.** Stores all persistent data in CockroachDB: documents, memory buckets, bucket items, embeddings, relationships, conversation archives, and related metadata. Implements hot, warm, and cold storage tiers based on memory strength.
-
-**Retrieval Layer.** Analyzes incoming queries to extract key terms and intent, runs three parallel searches (vector, text, graph), merges and deduplicates candidates, applies relevance scoring with softmax normalization, enforces the forgetting budget, and assembles the final context block for prompt injection.
-
-**Interaction Layer.** Manages the chat lifecycle: stores user messages, triggers retrieval, injects memory context into the AI prompt, returns the response with a memory trace, and queues the conversation for asynchronous ingestion and memory reinforcement.
-
-## Core Concepts
-
-**Persistent memory.** ContextOS does not re-read original documents at query time. Documents and conversations are processed once. The extracted concepts, embeddings, and relationships serve every future query. The system only falls back to raw text search when retrieval finds nothing.
-
-**Concept extraction.** Rather than chunking text into arbitrary segments, ContextOS sends the full document (or structural sections for very large documents) to a language model constrained to output a JSON array of conceptual nodes. Each node contains a label, a contextual definition, a concept type, an importance score, and relational edges to other concepts. This extraction happens once per document.
-
-**Memory buckets.** Each extracted concept is stored as a memory bucket. A bucket contains the canonical label, a normalized deduplication key, the concept definition, type, importance, current strength, decay rate, access count, and last access time. Each bucket can contain multiple bucket items, preserving source-level evidence from different documents or conversations that reference the same underlying concept.
-
-**Concept deduplication.** When a new concept is extracted, its label is normalized by converting to lowercase, removing punctuation and generic modifier words, sorting the remaining words, and joining them into a stable key. If this key already exists for the user, the new concept merges into the existing bucket rather than creating a duplicate. Merging increases strength, updates access time, and increments the access count. Repeated references to the same concept across different documents make it progressively stronger.
-
-**Embeddings.** Each accepted concept is converted into a 1024-dimensional dense vector using Amazon Titan Embeddings. The embedding input combines the concept label, definition, and significance into a single text. Vectors are stored in CockroachDB with a distributed vector index for approximate nearest neighbor search using cosine distance.
-
-**Relationship graph.** ContextOS stores typed, confidence-weighted edges between memory buckets. Relationships are created from four sources: direct output from the AI extraction model (the "related" field), vector similarity between embeddings, exact merges when normalized keys collide, and cross-document correlation when documents share conceptual overlap. Each relationship records the source and target buckets, relation type, confidence score, and source evidence text.
-
-**Memory strength.** Every bucket maintains a floating-point strength value between 0.0 and 1.0. This value represents how fresh and usable the memory is. Strength decays over time based on importance and is reinforced when the memory is accessed. The strength value determines whether a memory is included in retrieval results, triggers a user reminder, or is moved to cold storage.
-
-**Decay.** Strength decreases over time following an exponential decay function. High-importance memories decay slowly (0.10 per day). Low-importance memories decay faster (0.20 per day). A background task runs every 4 hours to compute current strength for all memories and update their tier classification.
-
-**Access-driven reinforcement.** When a memory is retrieved and used in context injection, its strength is recalculated as a weighted combination of the old strength and a full access boost. This creates a feedback loop where frequently accessed memories stay strong while neglected memories fade naturally.
-
-**Forgetting budget.** Each query has a maximum number of memories that can be injected into the context, defaulting to 20. This prevents context window overload and forces the system to select only the most relevant memories. The budget adjusts based on query specificity and memory diversity.
-
-**Cold memory.** Memories whose strength falls below 10% are classified as forgotten and excluded from active search. Their metadata is moved to cold storage backed by S3. These memories are not deleted. If a future query matches a cold memory through vector similarity, the memory can be reactivated.
-
-**Memory reactivation.** When vector search matches a forgotten memory, the system promotes it from cold storage back to warm tier, resets its strength to 50%, and includes it in the current context injection. This allows knowledge to recover after periods of disuse.
-
-**Conversation memory.** During real-time chat, no extraction or storage occurs. The system only retrieves existing memories and injects them into context. After the conversation ends, the full message buffer is processed asynchronously through the same extraction pipeline used for documents. Important topics, decisions, facts, and preferences from the conversation become persistent memories.
-
-**Memory traceability.** Every chat response includes a memory trace that documents which memories were retrieved, how they were scored, and which ones were injected into the context. This allows the frontend to display exactly which stored knowledge influenced each answer.
-
-## Ingestion Pipeline
-
-ContextOS has two ingestion paths: one for documents and one for conversations. Both follow the same core pipeline but differ in trigger and timing.
-
-### Document Ingestion
-
-Document ingestion is triggered when a user uploads a file through the API. The pipeline runs these steps in order.
-
-**1. Parse and normalize.** The format detector identifies the file type (PDF, DOCX, markdown, text, or code). Format-specific parsers extract raw text. The normalizer cleans formatting artifacts such as HTML tags, markdown syntax, and excessive whitespace. The metadata extractor tags the text with source type, filename, upload timestamp, and file type. The field classifier detects the document domain (computer science, medicine, law, business, and others). The text is hashed and compared against previously processed documents to skip duplicates. This entire step is local with no API calls.
-
-**2. Structural analysis.** For documents that may exceed the AI context window, the fast processor identifies structural boundaries such as headings, sections, and paragraphs. Domain-specific chunk strategies split the text into logical sections based on document type. Research papers are split by abstract, introduction, methods, results, and discussion. Books are split by chapters. Textbooks by chapters and subsections. Documentation by heading sections. General documents by paragraph boundaries. Notes by timestamp or topic. Domain profiles provide context for the AI prompt describing the document type and field. This step is also local with no API calls.
-
-**3. AI concept extraction.** The full document text (or sections for very large documents) is sent to a language model with a system prompt instructing it to extract the most important concepts worth remembering. The model outputs a JSON array where each concept has a label, a contextual definition that explains why the concept matters in this document, a type (problem, decision, fact, entity, event, preference, or code), an importance score from 1 to 10, and a list of related concepts. The number of concepts is determined by the content, not a fixed limit. For documents that fit within the model context window (under 200K tokens), this is a single API call. For documents that exceed the window, the text is split into sections from step 2, each section is processed in a separate call, the model sees previous section outputs when processing subsequent sections, and a final deduplication pass merges results across sections. This is the only step that requires an AI call for the entire document.
-
-**4. Raw text storage.** The complete original text is stored in CockroachDB. For documents exceeding database storage limits, the text is stored in S3 and the S3 key reference is saved in the database. The raw text is associated with the document ID for bidirectional lookup (from concept to source text, and from source text to all concepts it produced). No API calls.
-
-**5. Embedding generation.** Each validated concept's label and definition are concatenated into a single text and sent to Amazon Titan Embeddings, which produces a 1024-dimensional vector. All concepts are sent in parallel using Promise.allSettled. Ten concepts produce ten concurrent API calls that complete in roughly one second total rather than ten sequential calls. Vectors are validated for correct dimension, finite values, and non-zero content.
-
-**6. Bucket creation and merging.** For each concept, the system checks whether a matching bucket exists using normalized key comparison. If a matching bucket exists, the new concept is added as a bucket item in the existing bucket and the canonical name and definition are updated if the newer version is better. If no match exists, a new bucket is created with this concept as its first item. The embedding is stored with an upsert operation. Relationships are created between concepts based on the related field from the AI output. No API calls. Database writes only.
-
-**7. Vector indexing.** CockroachDB's distributed vector index automatically indexes new embeddings. The vector search query uses the index for approximate nearest neighbor lookup with cosine distance. Without this index, search degrades to a brute-force linear scan. No API calls. Automatic database indexing.
-
-### Conversation Ingestion
-
-During real-time chat, the system does not extract or store concepts. The user message triggers only retrieval and context injection. The conversation is buffered for later processing.
-
-After the conversation ends, asynchronous processing begins. Triggers include the user explicitly ending the session, 15 or more minutes of inactivity, or the session exceeding 50 messages. The buffered messages are assembled into a formatted conversation log and sent to the language model with a prompt that instructs it to identify important topics, decisions, facts, and preferences discussed, with definitions that capture the conversational context. Conversations typically produce 3 to 10 concepts, small enough for a single API call. The resulting concepts follow the same storage pipeline as document ingestion: embedding generation, bucket creation or merging, and relationship building.
-
-## Memory Model
-
-Every memory bucket maintains a strength value between 0.0 and 1.0 that represents its current freshness and usability. Strength decays over time and is reinforced through access.
-
-### Decay Function
-
-The strength of a memory at any point in time is calculated as:
-
-```
-strength(t) = initial_strength * (1 - decay_rate) ^ days_since_last_access
-```
-
-The decay rate is assigned based on the concept's importance score.
-
-| Importance | Range | Decay Rate | Behavior |
-|---|---|---|---|
-| High | 8 to 10 | 0.10 per day | Persists for weeks |
-| Medium | 5 to 7 | 0.15 per day | Default curve |
-| Low | 1 to 4 | 0.20 per day | Fades in days |
-
-### Strength Categories
-
-The system classifies memories into four tiers based on their current strength value.
-
-| Category | Strength Range | System Behavior |
-|---|---|---|
-| Strong | above 70% | Always included as retrieval candidate |
-| Fading | 40% to 70% | Included only if relevant to the query |
-| Critical | below 40% | Triggers a proactive reminder to the user |
-| Forgotten | below 10% | Excluded from search, moved to cold storage |
-
-### Access-Driven Reinforcement
-
-When a memory is retrieved and used in context injection, its strength is recalculated:
-
-```
-new_strength = old_strength * 0.7 + 1.0 * 0.3
-```
-
-This produces a feedback loop. Memories that are frequently accessed stay strong. Memories that are never retrieved decay naturally according to their importance-based rate.
-
-### Forgetting Budget
-
-Each query allows a maximum of 20 memories to be injected into the AI context (the forgetting budget). This limit prevents context window overload and forces the system to prioritize. The budget adjusts dynamically: specific queries use a smaller budget since fewer memories are relevant, and if the top results all originate from a single source, the system expands to include memories from other sources for diversity.
-
-### Background Decay Scan
-
-A scheduled task runs every 4 hours. It computes the current strength for all memories based on the decay formula, promotes critical memories to trigger user reminders, moves forgotten memories to cold storage, and updates precomputed strength values for dashboard display.
-
-## Retrieval Pipeline
-
-When a user sends a message in an active chat session, the system executes the following retrieval pipeline.
-
-### Query Analysis
-
-The query analyzer processes the user's message text to extract key terms using NLP noun chunks and entity recognition, expanded terms, intent classification (recall, compare, build_on, verify, explore, summarize, debug, explain, chitchat), domain, specificity, preferred concept types, and flags for abstract queries, document-scoped queries, and conversational messages. This uses either a single AI call for full analysis or heuristic extraction with zero API calls.
-
-### Three Parallel Searches
-
-The retriever executes three searches simultaneously.
-
-**Vector search.** The query text is embedded into a 1024-dimensional space via Titan, then matched against stored concept embeddings using cosine distance with the distributed vector index. Returns the top 20 most semantically similar buckets. This search provides breadth by finding conceptually related memories even when the user uses different wording.
-
-**Text search.** The query analyzer's key terms are matched against bucket labels and definitions using SQL pattern matching (ILIKE). Up to 5 queries run, one per key term. This search provides precision by finding the exact terminology the user asked about, catching matches that vector models may smooth over.
-
-**Graph traversal.** Starting from the buckets found by vector and text search, the system follows incoming and outgoing relationship edges to find connected concepts. Traversal is limited to 2 hops. This search provides context by discovering related concepts that neither vector nor text search would surface independently.
-
-The system uses all three methods because each addresses a different failure mode of the others. Vector search handles conceptual similarity but can miss exact terms. Text search handles exact terms but can miss semantically related concepts. Graph traversal handles relational context that neither embeddings nor keywords encode.
-
-### Result Merging
-
-Candidates from all three searches are merged into a unified list and deduplicated by bucket ID. Each candidate records which search methods found it, along with corresponding scores: vector similarity for vector matches, a text match flag for lexical matches, and a connection count for graph matches. Buckets found by multiple methods receive a relevance bonus.
-
-### Relevance Scoring
-
-The scorer computes a single relevance score for each candidate:
-
-```
-relevance = (0.4 * semantic_score) + (0.3 * strength_score) + (0.3 * recency_score)
-```
-
-Where:
-
-- **semantic_score** combines vector similarity (50% weight), text match (30% weight), and graph connections (20% weight) into a single semantic signal
-- **strength_score** is the memory's current strength from the decay model (0 to 1)
-- **recency_score** is calculated as `e^(-0.1 * hours_since_last_access)`
-
-Additional boosts are applied for high importance, long and meaningful definitions, overview relevance, current document affinity, and query term matches. Penalties are applied for generic section labels and weak low-importance facts.
-
-The raw scores are normalized using softmax to produce a probability distribution of relevance. Candidates are sorted by normalized score descending, with tie-breaking in the following order: higher strength wins, then more recent access, then higher importance.
-
-### Forgetting Budget and Context Assembly
-
-The system selects the top N candidates up to the forgetting budget (default 20). A diversity constraint ensures no more than 60% of injected memories come from a single source.
-
-The assembler formats the selected memories into a structured context block that is prepended to the user's message before sending to the AI model:
-
-```
-=== RETRIEVED MEMORIES FROM USER'S KNOWLEDGE BASE ===
-
-(1) [FACT] Group Relative Policy Optimization (GRPO): Core training method
-    of LongStraw that enables million-token RL post-training on fixed GPU
-    budgets by comparing responses within prompt groups. [strength: 85%]
-    [source: research-paper]
-
-(2) [DECISION] Switched from REST to GraphQL: Migrated the user service
-    to solve N+1 query problems, resulting in 40% response time improvement.
-    [strength: 72%] [source: conversation]
-
-=== END OF RETRIEVED MEMORIES ===
-```
-
-## Knowledge Store
-
-All persistent data lives in a single CockroachDB instance. There is no separate vector database, no separate graph database, and no external document store. The database serves simultaneously as a relational store, a vector store, and a graph store.
-
-### Major Entities
-
-**documents** stores uploaded file metadata, domain classification, and raw text content (or S3 references for large documents).
-
-**buckets** stores the canonical label, normalized deduplication key, best definition, concept type, importance score, current strength, decay rate, access count, and last access time for each unique concept.
-
-**bucket_items** stores individual source-level entries within a bucket. Each item preserves the original label, definition, source type (document or conversation), and source identifier. This structure allows the system to merge repeated concepts into a single bucket while retaining evidence from each source.
-
-**embeddings** stores one 1024-dimensional vector per bucket. A distributed vector index on this table enables approximate nearest neighbor search using cosine distance. The search query computes `1 - (vector <=> query_vector)` as the similarity score.
-
-**relationships** stores typed edges between buckets with relation types including causes, related_to, replaces, part_of, requires, and evolves_into. Each edge carries a confidence score and source evidence text.
-
-**conversations** stores the full conversation log as a JSONB archive, associated with a session and user ID.
-
-Additional tables support reminders for fading memories, contradiction flags for conflicting concepts, processing job tracking, cross-document links, user accounts, session management, and message storage.
-
-### Storage Tiering
-
-Memories are classified into storage tiers based on their current strength value. Hot memories (strength above 70%) are served from CockroachDB's in-memory cache and always included as retrieval candidates. Warm memories (strength 10% to 70%) are served from standard storage and included only when relevant to the query. Cold memories (strength below 10%) are excluded from active search and backed up to S3.
-
-## Conversation Memory
-
-ContextOS handles conversations differently from documents in both timing and processing.
-
-**Real-time chat path.** When a user sends a message, the system retrieves existing memories, scores them, injects the most relevant ones into the AI context, and returns the response. No concepts are extracted and no memories are stored during this path. The conversation is buffered. The user receives a response in roughly 1 to 2 seconds. The only API cost beyond the AI response itself is a single Titan call for query embedding.
-
-**Asynchronous ingestion path.** After the conversation ends (triggered by explicit session end, 15 minutes of inactivity, or exceeding 50 messages), the buffered messages are assembled into a formatted conversation log. The log is sent to the language model to extract 3 to 10 important concepts. These concepts are embedded, stored as buckets (merged with existing buckets if matching normalized keys exist), and connected through relationships. The raw conversation is archived in the conversations table.
-
-This two-path design ensures that chat responses are fast (no extraction overhead during conversation) while still allowing important conversational knowledge to become persistent memories that influence future interactions.
-
-## Memory Lifecycle
-
-A memory in ContextOS passes through a predictable lifecycle from creation to potential reactivation.
-
-**Creation.** A memory is created when a document or conversation is ingested. The AI extraction model identifies a concept, the system validates it, generates an embedding, and stores it as a new bucket (or merges it into an existing bucket if the normalized key already exists).
-
-**Storage.** The memory lives in CockroachDB with its embedding in the vector index, its relationships in the relationships table, and its source evidence in the bucket_items table. It starts with full strength.
-
-**Retrieval.** When a user query arrives, the memory is a candidate for retrieval through vector search, text search, or graph traversal. If it scores high enough against the relevance formula, it is included in the context block injected into the AI prompt.
-
-**Reinforcement.** Each time a memory is used in context injection, its strength is recalculated as `old_strength * 0.7 + 1.0 * 0.3`. This pushes the strength back toward full value and resets the decay clock.
-
-**Decay.** Between accesses, the memory's strength decreases according to the exponential decay formula. High-importance memories decay slowly. Low-importance memories fade faster.
-
-**Critical state.** When strength falls below 40%, the memory enters the critical tier. The background scan (running every 4 hours) detects this and generates a proactive reminder to the user, informing them that a piece of knowledge is fading.
-
-**Forgetting.** If the memory continues to go unretrieved and unreinforced, its strength falls below 10%. It is classified as forgotten, excluded from active search, and moved to cold storage backed by S3.
-
-**Cold storage.** The memory's metadata and embedding remain in the database but are no longer included in standard retrieval results. The raw source material is preserved in S3.
-
-**Reactivation.** If a future query produces a vector similarity match against the forgotten memory's embedding, the system promotes it from cold to warm storage, resets its strength to 50%, and includes it in the current context injection. The memory re-enters the normal decay and reinforcement cycle.
-
-## Example
-
-This example follows the LongStraw research paper through the system.
-
-A user uploads research-paper.pdf. The format detector identifies it as a PDF. The parser extracts text. The normalizer cleans formatting artifacts. The field classifier detects the domain as computer science. The structural analysis identifies the paper's sections (abstract, introduction, methods, results, discussion). The text fits within the context window, so a single AI call processes the full document.
-
-The extraction model returns 15 concepts, including:
-
-- **Group Relative Policy Optimization (GRPO)**: importance 10, type fact, related to LongStraw and RL post-training
-- **LongStraw Architecture**: importance 9, type entity, related to GRPO and GPU optimization
-- **Engram Module**: importance 9, type entity, related to LongStraw
-
-Fifteen embeddings are generated in parallel via Titan. Fifteen buckets are created in CockroachDB. Relationships are stored between the connected concepts (for example, GRPO related_to LongStraw Architecture, LongStraw Architecture related_to Engram Module). The raw text is stored for bidirectional lookup.
-
-Later, the user asks: "What is the main contribution of LongStraw?"
-
-The query analyzer extracts key terms: "main contribution", "LongStraw". Three parallel searches run:
-
-- **Vector search** embeds the query and finds LongStraw Architecture (similarity 0.86) and GRPO (similarity 0.73)
-- **Text search** pattern-matches "LongStraw" directly against bucket labels, finding the LongStraw bucket
-- **Graph traversal** starts from the matched buckets and follows edges, finding GRPO and Engram Module as connected concepts
-
-The six candidates are merged, deduplicated, and scored. LongStraw Architecture ranks first with a score of 0.38. The top 4 memories are assembled into the context block and injected into the AI prompt. The model generates a response grounded in the injected memories. The response includes a memory trace showing which concepts were used.
-
-The conversation is buffered. When the session ends, the conversation is ingested asynchronously, and any new concepts (such as the user's follow-up questions or decisions made during the discussion) become persistent memories.
-
-## API and System Components
-
-### API Surface
-
-The system exposes the following API groups:
-
-| Endpoint | Purpose |
-|---|---|
-| /api/health | System health check |
-| /api/users | User management |
-| /api/sessions | Session lifecycle |
-| /api/chat | Chat message handling, retrieval, and response |
-| /api/documents | Upload, processing status, listing, content, memories, and deletion |
-| /api/memories | Memory listing, statistics, detail, update, and deletion |
-| /api/reminders | Reminder checks, actions, and contradiction resolution |
-| /api/settings | User and system configuration |
-| /api/export | Data export |
-
-### Key Components
-
-The ingestion pipeline is implemented through several TypeScript modules:
-
-- `format-detector.ts` identifies file types
-- `parsers/*.ts` extract text from specific file formats
-- `normalizer.ts` cleans formatting artifacts from extracted text
-- `metadata-extractor.ts` tags text with source metadata
-- `field-classifier.ts` detects document domain
-- `fast-processor.ts` identifies structural boundaries for large documents
-- `chunk-strategies/*.ts` split documents by type-specific rules (research papers, books, textbooks, documentation, general text, notes)
-- `domain-profiles/*.ts` provide domain context for the extraction prompt
-- `embedding-generator.ts` handles Titan embedding calls with parallel execution
-- `bucket-store.ts` manages bucket creation and merging with normalized key deduplication
-- `embedding-store.ts` handles vector storage with upsert operations
-- `relationship-store.ts` stores edges between concepts
-- `raw-store.ts` manages raw text storage and S3 offloading
-
-The retrieval pipeline uses:
-
-- `query-analyzer.ts` extracts key terms, intent, domain, and query flags
-- `retriever.ts` orchestrates the three parallel searches and result merging
-- `scorer.ts` computes relevance scores with the weighted formula and softmax normalization
-- `assembler.ts` formats selected memories into the context block and enforces the forgetting budget
-
-## Infrastructure
-
-ContextOS runs on the following stack.
-
-**TypeScript with Node.js and Express** serves as the backend runtime and API layer.
-
-**React with Vite and TailwindCSS** serves as the frontend framework. The frontend includes a custom WebGL and Canvas-based graph renderer (the Cortex visualization) that displays the knowledge base in real time, color-coding nodes by memory strength tier and rendering relationship edges with opacity based on confidence scores. Custom hooks manage job polling, authentication state, and cortex bridge synchronization.
-
-**CockroachDB** is the primary database, handling all relational data, vector storage, and graph-related queries. It uses distributed vector indexes for approximate nearest neighbor search, serializable transaction isolation for atomic operations, and horizontal scaling through multi-node deployment.
-
-**Amazon Bedrock (Nova Pro)** handles AI concept extraction during document and conversation ingestion, and query intent classification during retrieval.
-
-**Amazon Bedrock (Titan Embeddings)** generates 1024-dimensional vector embeddings for concepts and queries.
-
-**Serverless deployment (AWS-powered)** — the API and lifecycle crons (decay scan, reminder dispatch, sandbox sweep) run as serverless functions that scale to zero when idle; AI inference runs on Amazon Bedrock and artifact storage on Amazon S3, so the agent's environment is powered by AWS.
-
-**Amazon S3** stores raw text for documents exceeding database storage limits and serves as backup for cold memory tier data.
-
-**Amazon SQS** buffers conversation processing for the asynchronous ingestion queue.
-
-**Amazon API Gateway** routes frontend requests to the backend Lambda functions.
-
-**Amazon CloudWatch** monitors ingestion, retrieval, error rates, and system performance.
-
-**CockroachDB Cloud Managed MCP Server** — AI coding agents (Cursor / Claude Code / VS Code) connect read-only to the live cluster through the managed MCP endpoint, using the configuration committed at `.cursor/mcp.json`. This enables schema inspection, SQL queries over `buckets` / `embeddings` / `relationships`, and verification of the vector index and decay state during development — with full audit logging and no custom proxy.
-
-
-## Performance
-
-The following targets and measured values are documented in the architecture specification.
-
-| Operation | Target | Measured |
-|---|---|---|
-| Chat retrieval (query to context) | under 500ms | approximately 200ms |
-| Document ingestion, small (under 20K words) | under 15s | approximately 10s |
-| Document ingestion, large (100K+ words) | under 60s | approximately 45s |
-| Conversation ingestion, async | under 10s | approximately 5s |
-| Background decay scan | under 30s | depends on memory count |
-
-The measured values reflect the system running with parallel embedding generation, parallel search execution, and the single-call extraction architecture.
-
-## Cost Model
-
-The following approximate API costs are based on the documented architecture. These are estimates, not guaranteed prices.
-
-**Per document upload:**
-
-| Step | API Calls | Estimated Cost |
-|---|---|---|
-| Parse and normalize | 0 | $0 |
-| AI extraction | 1 Bedrock call | approximately $0.02 to $0.05 |
-| Embeddings | N Titan calls, all parallel | approximately $0.001 per concept |
-| Storage | 0 | $0 |
-| **Total** | **1 + N** | **approximately $0.03 to $0.07** |
-
-**Per chat message (memory overhead only):**
-
-| Step | API Calls | Estimated Cost |
-|---|---|---|
-| Query embedding | 1 Titan call | approximately $0.001 |
-| Vector, text, graph search | 0 (database queries) | $0 |
-| Context assembly | 0 | $0 |
-| **Total** | **1** | **approximately $0.001** |
-
-The AI response call cost is the user's standard chat cost and is not included in the memory overhead.
-
-**Per conversation session (async ingestion):**
-
-| Step | API Calls | Estimated Cost |
-|---|---|---|
-| AI extraction | 1 Bedrock call | approximately $0.01 to $0.02 |
-| Embeddings | N Titan calls, all parallel | approximately $0.001 per concept |
-| **Total** | **1 + N** | **approximately $0.02 to $0.04** |
-
-## Security and Data Isolation
-
-All memory access is user-scoped. The system enforces ownership across documents, buckets, relationships, sessions, messages, reminders, and processing jobs. One user cannot retrieve another user's memories, documents, or conversation history.
-
-Isolated sandbox environments provide ephemeral, time-boxed user spaces with strict upload caps and automatic cascade deletion through scheduled cron sweeps. This supports public demonstrations without polluting the shared database.
-
-The source files do not document additional security mechanisms such as authentication providers, encryption at rest, rate limiting configuration, or API authorization details. These areas are not covered here to avoid presenting undocumented claims.
-
-## Development
-
-The documented development setup requires Node.js 20 or higher, a CockroachDB instance (local or serverless), and API keys for at least one AI provider (the documented providers include Groq, Mistral, SambaNova, and AWS Bedrock).
-
-**Environment configuration:**
+Prerequisites: Node 20+, a reachable CockroachDB instance, and at least one provider key.
 
 ```bash
+git clone <your-repo-url> && cd contextos
+
+# 1. Environment
 cp .env.example .env
-```
+# Required: COCKROACH_CONNECTION_STRING, JWT_SECRET (32+ chars),
+# and one of GOOGLE_API_KEY / GROQ_API_KEY / SAMBANOVA_API_KEY /
+# MISTRAL_API_KEY / NVIDIA_API_KEY / AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY
 
-**Database initialization:**
-
-```bash
-npm run init-db
-```
-
-This creates the relational tables, vector indexes, and constraints.
-
-**Backend:**
-
-```bash
-npm run dev
-```
-
-**Frontend:**
-
-```bash
-cd frontend
+# 2. Install (root, backend, frontend each have their own manifest)
 npm install
+(cd backend && npm install)
+(cd frontend && npm install)
+
+# 3. Schema, demo user, seed graph
+npm run db:setup
+
+# 4. Run backend :3001 and frontend :3000 together
 npm run dev
 ```
 
-The source files do not document additional environment variables, Docker configuration, CI/CD setup, testing commands, or deployment procedures. Only the commands and prerequisites explicitly provided in the source material are included here.
+Useful commands:
 
-## Design Decisions
+```bash
+npm run typecheck:backend      # tsc --noEmit over backend
+npm run typecheck:frontend     # tsc --noEmit over frontend
+cd backend && npm test         # jest suite
+cd backend && npm run worker:once   # drain the document queue manually
+```
 
-**Concept extraction over raw chunk retrieval.** Traditional RAG systems split documents into fixed-size text chunks and retrieve them by vector similarity. ContextOS extracts structured concepts with labels, definitions, types, and importance scores instead. This produces higher-quality retrieval signals because each concept represents a meaningful unit of knowledge rather than an arbitrary text window. The extraction cost is paid once per document rather than at every query.
+## Repository layout
 
-**Three parallel retrieval methods.** Vector search alone can miss exact terminology. Text search alone can miss semantically related concepts. Graph traversal alone can miss concepts that have not yet been connected. Running all three in parallel and merging results produces better recall and precision than any single method, while keeping retrieval latency under 500ms through parallel execution.
+```
+backend/
+  api/             Express routes, Vercel entry, cron handlers
+  agent/           provider adapters, model router, prompt builder
+  ingestion/       parsers, sectioning, extraction, embedding, correlation
+  injection/       query analysis, retrieval, scoring, context assembly
+  memory/          decay, strength tracking, forgetting budget, reminders
+  storage/         CockroachDB stores, S3 client
+  auth/            JWT middleware, tokens, password hashing
+  scripts/         schema init, seeds, manual decay scan
+  infrastructure/  SAM template and Lambda handlers (alternate stack, not deployed)
+frontend/          React 18 + Vite SPA (Cortex graph, Dive chat, Archive, Settings)
+docs/              engineering reference, linked below
+.github/workflows/ worker.yml, document queue drain
+```
 
-**Asynchronous conversation ingestion.** Extracting concepts during real-time chat would add latency to every response. By deferring extraction to after the conversation ends, the system keeps chat responses fast (approximately 200ms for retrieval) while still capturing important conversational knowledge as persistent memories.
+## Documentation
 
-**Memory decay.** Not all knowledge remains equally relevant over time. Without decay, old or trivial information accumulates and competes with current, frequently used knowledge for context window space. The exponential decay model based on importance ensures that high-value knowledge persists longer while low-value knowledge fades naturally.
+| Document | Covers |
+| --- | --- |
+| [architecture.md](docs/architecture.md) | Deployment topology, runtime mechanics, component map |
+| [data-model.md](docs/data-model.md) | Every table, index, dedup key, relationship dual representation |
+| [memory-model.md](docs/memory-model.md) | Decay math, reinforcement, tiers, budget, reminders, contradictions |
+| [ingestion.md](docs/ingestion.md) | Upload to stored concept: parsing, extraction, embedding, correlation |
+| [retrieval.md](docs/retrieval.md) | Query analysis, three searches, scoring, assembly, prompt injection |
+| [ai-providers.md](docs/ai-providers.md) | Provider adapters, routing, cooldown, retry, rate-limit handling |
+| [api.md](docs/api.md) | Every endpoint, payload, validation rule, status code |
+| [operations.md](docs/operations.md) | Vercel config, worker workflow, crons, SAM stack, env reference, testing |
+| [security.md](docs/security.md) | Auth, authorization boundaries, secrets, isolation, gaps |
+| [status-and-limitations.md](docs/status-and-limitations.md) | Implemented vs partial vs dead code, bottlenecks, defect register |
+| [assets/architecture.svg](docs/assets/architecture.svg) | Deployment and data-flow diagram |
+| [assets/pipeline.svg](docs/assets/pipeline.svg) | End-to-end pipeline diagram |
 
-**Access-driven reinforcement.** Decay alone would eventually erase all memories. Reinforcement through access creates a feedback loop where knowledge the user actually uses stays strong, while knowledge that is never referenced fades. This produces a memory surface that reflects the user's actual knowledge needs over time.
+## Scope notes
 
-**Forgetting budget.** Language models have finite context windows. Without a hard limit, the system could inject too many memories and either exceed the context window or dilute the most relevant information. The forgetting budget enforces a maximum count and a diversity constraint that prevents a single source from dominating.
+- Forgotten memories are filtered at read time. There is no cold-storage tier and no reactivation path.
+- The AWS SAM and Lambda stack in `backend/infrastructure` is an alternate template, not the deployed path.
+- PDF parsing uses `pdf-parse`; the pdfjs layout pipeline in the parser is present but unreached.
+- Decay and reminder cron scheduling is configured outside this repository.
 
-**Raw source storage alongside extracted memories.** The system stores the original document text and conversation logs even after extraction. This enables bidirectional lookup (from concept to source, from source to concepts), supports memory traceability, and allows the system to fall back to raw text search if retrieval finds no relevant concepts.
+The complete defect, drift, and dead-code register lives in [status-and-limitations.md](docs/status-and-limitations.md).
 
-**Single CockroachDB system.** Using one database for relational data, vector storage, and graph relationships eliminates the operational complexity of running separate systems. CockroachDB's distributed vector index provides approximate nearest neighbor search natively, serializable isolation ensures atomic operations during ingestion, and the relational model represents graph edges through a standard relationships table.
+## License
 
-## Current Status
-
-The core ingestion, retrieval, and scoring pipelines are fully operational. The system parses documents, extracts concepts via single AI calls, generates embeddings, stores memories with deduplication, creates relationships, and injects context into chat responses. The decay scan and reminder dispatch tasks are implemented and scheduled. The Cortex visualization renders the knowledge graph in the frontend.
-
-## Roadmap
-
-The following items are documented as planned engineering work.
-
-1. **Correlation Engine Consolidation.** Merge the internal pipeline correlation logic with the standalone Correlation Engine to eliminate duplicate graph traversal code.
-
-2. **Embedding Provider Stabilization.** Implement aggressive fallback and cooldown behaviors for embedding providers to prevent rate limit failures during large document ingestion.
-
-3. **Abstract Query Ranking Tuning.** Refine the scorer weights to ensure that abstract questions (such as "What is the main contribution?") heavily prioritize overview and system architecture memories over granular facts.
-
-4. **Conversation Ingestion Finalization.** Complete the asynchronous pipeline for extracting concepts from completed chat sessions and merging them into the long-term knowledge graph.
+MIT

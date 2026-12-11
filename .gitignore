@@ -1,4 +1,4 @@
-# Dependencies
+﻿# Dependencies
 node_modules/
 
 # Environment files (secrets)
@@ -13,7 +13,6 @@ dist/
 frontend/dist/
 backend/dist/
 
-docs/
 
 # OS files
 .DS_Store
