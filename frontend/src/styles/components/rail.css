@@ -1,197 +1,76 @@
-:root {
-  --dock-height: 64px;
-  --dock-offset: calc(var(--dock-height) + env(safe-area-inset-bottom, 0px));
+/* ==========================================================================
+   Archival Rail Logo Overrides & Mobile Capsule Dock
+   Clean monochrome felt-navy / warm-parchment / champagne-brass styling.
+   ========================================================================== */
+
+.archival-rail .logo-mark path,
+.archival-rail .logo-mark circle {
+  stroke: #03122b;
 }
 
-.rail {
-  position: fixed;
-  inset: 0 auto 0 0;
-  width: var(--rail-width);
-  z-index: var(--z-rail);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding:
-    calc(18px + env(safe-area-inset-top, 0px)) 0 calc(16px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(180deg, rgb(23 18 16 / 0.92) 0%, rgb(18 14 12 / 0.96) 100%);
-  border-right: 1px solid var(--line);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+.archival-rail .logo-mark .logo-orbit {
+  stroke: #8c6d3f;
 }
 
-.rail::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, rgb(255 138 61 / 0.55), transparent 80%);
+.archival-rail .logo-mark .logo-node {
+  fill: #8c6d3f;
+  stroke: #faf6ef;
 }
 
-.rail-logo {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 16px;
-  border-radius: 14px;
-  transition: transform 0.8s var(--ease-out);
+.archival-rail .logo-mark circle[r="3.1"] {
+  fill: #8c6d3f;
+  stroke: none;
 }
 
-.rail-logo:hover {
-  transform: rotate(180deg);
+:root[data-theme="dark"] .archival-rail .logo-mark path,
+:root[data-theme="dark"] .archival-rail .logo-mark circle {
+  stroke: #f4efe6;
 }
 
-.rail-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+:root[data-theme="dark"] .archival-rail .logo-mark .logo-orbit {
+  stroke: #c8a97e;
 }
 
-.rail-item {
-  position: relative;
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  border-radius: 14px;
-  color: var(--stone);
-  border: 1px solid transparent;
-  transition: all 0.22s var(--ease-out);
+:root[data-theme="dark"] .archival-rail .logo-mark .logo-node {
+  fill: #c8a97e;
+  stroke: #07172e;
 }
 
-.rail-item:hover {
-  color: var(--bone);
-  background: var(--soot);
-  border-color: var(--line-strong);
-  transform: translateY(-1px);
+:root[data-theme="dark"] .archival-rail .logo-mark circle[r="3.1"] {
+  fill: #c8a97e;
+  stroke: none;
 }
 
-.rail-item:active {
-  transform: scale(0.92);
-}
-
-.rail-item.active {
-  color: var(--ember);
-  background: var(--ember-faint);
-  border-color: var(--line-ember);
-  box-shadow: var(--shadow-hairline);
-}
-
-.rail-item.active::before {
-  content: "";
-  position: absolute;
-  left: -13px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 20px;
-  border-radius: 99px;
-  background: linear-gradient(180deg, var(--ember-hi), var(--ember-deep));
-  box-shadow: 0 0 12px var(--ember-glow);
-}
-
-.rail-item::after {
-  content: attr(data-label);
-  position: absolute;
-  left: calc(100% + 14px);
-  top: 50%;
-  transform: translateY(-50%) translateX(-6px);
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--bark);
-  border: 1px solid var(--line-strong);
-  box-shadow: var(--shadow-lift);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--bone);
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: all 0.22s var(--ease-out) 0.12s;
-  z-index: var(--z-toast);
-}
-
-.rail-item:hover::after {
-  opacity: 1;
-  transform: translateY(-50%) translateX(0);
-}
-
-.rail-dot {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--flare);
-  box-shadow: 0 0 8px var(--flare-glow);
-  animation: flicker 2.6s ease-in-out infinite;
-}
-
-.rail-spacer {
-  flex: 1;
-}
-
-.rail-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 16px;
-  color: var(--ember-hi);
-  background: radial-gradient(circle at 30% 25%, #2a211a, #171210);
-  border: 1px solid rgb(255 138 61 / 0.4);
-  box-shadow: 0 0 0 3px rgb(255 138 61 / 0.08);
-  transition: all 0.25s var(--ease-out);
-}
-
-.rail-avatar:hover {
-  box-shadow:
-    0 0 0 3px rgb(255 138 61 / 0.18),
-    var(--shadow-ember);
-  transform: translateY(-1px);
-}
+/* ---------- Mobile Capsule Dock ---------- */
 
 .dock-mobile {
   position: fixed;
-  left: 10px;
-  right: 10px;
+  left: 12px;
+  right: 12px;
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   z-index: var(--z-rail);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 2px;
-  padding: 6px;
-  border-radius: 22px;
-  border: 1px solid rgb(255 255 255 / 0.045);
-  background: linear-gradient(180deg, rgb(26 20 17 / 0.92), rgb(16 12 10 / 0.95));
-  box-shadow:
-    0 18px 44px -18px rgb(0 0 0 / 0.85),
-    inset 0 1px 0 rgb(255 255 255 / 0.06),
-    inset 0 0 0 1px rgb(255 255 255 / 0.03);
-  backdrop-filter: blur(22px) saturate(1.15);
-  -webkit-backdrop-filter: blur(22px) saturate(1.15);
+  padding: 5px;
+  border-radius: 9999px;
+  border: 1px solid rgba(3, 18, 43, 0.18);
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 14px 32px -12px rgba(3, 18, 43, 0.24);
   transition:
     transform 0.3s var(--ease-out),
-    opacity 0.3s var(--ease-out),
+    opacity 0.24s var(--ease-out),
     visibility 0.3s var(--ease-out);
   transform: translateY(0);
   opacity: 1;
   visibility: visible;
-  will-change: transform;
   touch-action: manipulation;
 }
 
-.dock-mobile::before {
-  display: none;
+:root[data-theme="dark"] .dock-mobile {
+  border-color: rgba(226, 209, 189, 0.2);
+  background: rgba(7, 23, 46, 0.98);
+  box-shadow: 0 18px 40px -12px rgba(0, 4, 14, 0.78);
 }
 
 .dock-link {
@@ -206,54 +85,50 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-height: 52px;
-  padding: 7px 4px;
-  border-radius: 16px;
-  color: var(--stone);
-  transition: all 0.22s var(--ease-out);
+  gap: 3px;
+  min-height: 48px;
+  padding: 6px 4px;
+  border-radius: 9999px;
+  color: #475569;
+  transition:
+    color 0.18s var(--ease-out),
+    background-color 0.18s var(--ease-out),
+    transform 0.14s var(--ease-out);
 }
 
-.dock-item:hover {
-  color: var(--bone);
-  background: var(--soot);
+:root[data-theme="dark"] .dock-item {
+  color: #c4b8a6;
 }
 
 .dock-item:active {
-  transform: scale(0.94);
+  transform: scale(0.95);
 }
 
 .dock-item.is-active {
-  color: var(--ember-hi);
-  background: var(--ember-faint);
+  color: #faf6ef;
 }
 
-.dock-item.is-active::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 2px;
-  transform: translateX(-50%);
-  width: 24px;
-  height: 3px;
-  border-radius: 99px;
-  background: linear-gradient(180deg, var(--ember-hi), var(--ember-deep));
-  box-shadow: 0 0 12px var(--ember-glow);
+:root[data-theme="dark"] .dock-item.is-active {
+  color: #020d24;
 }
 
 .dock-icon {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 
 .dock-label {
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.1;
   white-space: nowrap;
+}
+
+.dock-item.is-active .dock-label {
+  font-weight: 600;
 }
 
 .dock-mobile.is-hidden {
@@ -292,67 +167,21 @@
   width: 44px;
   height: 3px;
   border-radius: 99px;
-  background: rgb(236 229 218 / 0.3);
-  box-shadow: 0 0 10px rgb(0 0 0 / 0.6);
+  background: rgba(140, 109, 63, 0.7);
 }
 
-.dock-peek:active {
-  transform: translateX(-50%) scale(0.98);
-}
-
-html[data-dock="visible"] .page {
-  padding-bottom: calc(var(--dock-offset) + 24px);
+:root[data-theme="dark"] .dock-peek::before {
+  background: rgba(200, 169, 126, 0.75);
 }
 
 @media (min-width: 1024px) {
-
   .dock-mobile,
   .dock-peek {
     display: none;
   }
 }
 
-@media (max-width: 1023px) {
-  .rail {
-    display: none;
-  }
-}
-
-@media (max-width: 767px) {
-  .dock-mobile {
-    left: 8px;
-    right: 8px;
-    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .dock-item {
-    min-height: 50px;
-    padding: 6px 3px;
-  }
-
-  .dock-label {
-    font-size: 8px;
-  }
-}
-
-@media (hover: none) {
-  .dock-item:hover {
-    color: var(--stone);
-    background: transparent;
-  }
-
-  .dock-item.is-active:hover {
-    color: var(--ember-hi);
-    background: var(--ember-faint);
-  }
-
-  .dock-item:active {
-    background: var(--soot);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-
   .dock-mobile,
   .dock-peek {
     transition: none;

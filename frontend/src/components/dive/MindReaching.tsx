@@ -1,17 +1,21 @@
 import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Icon } from "../shared/Icon";
+import { EASE_CINEMATIC } from "../shared/MotionPrimitives";
+import { cn } from "../../lib/utils";
 
 const STAGES = [
-  { key: "understand", label: "understand", phrase: "reading your question" },
-  { key: "sweep", label: "sweep", phrase: "sweeping vector · text · graph" },
-  { key: "score", label: "score", phrase: "scoring candidates" },
-  { key: "assemble", label: "assemble", phrase: "assembling context" },
+  { key: "understand", label: "Understand", phrase: "Reading your question" },
+  { key: "sweep", label: "Sweep", phrase: "Sweeping vector, text, and graph" },
+  { key: "score", label: "Score", phrase: "Scoring candidates" },
+  { key: "assemble", label: "Assemble", phrase: "Assembling context" },
 ];
 
 const STAGE_MS = 1050;
 
 export function MindReaching() {
   const [stage, setStage] = useState(0);
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     if (stage >= STAGES.length - 1) return;
@@ -20,17 +24,19 @@ export function MindReaching() {
   }, [stage]);
 
   return (
-    <div className="mind-reaching" role="status" aria-live="polite">
-      <div className="msg-avatar">
+    <motion.div
+      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduced ? 0.08 : 0.22, ease: EASE_CINEMATIC }}
+      className="flex items-start gap-3"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="mt-0.5 grid h-9 w-9 flex-none place-items-center rounded-[10px] border border-[#03122B]/15 bg-white text-[#8C652D] dark:border-[#E2D1BD]/20 dark:bg-[#0A1D3A] dark:text-[#C8A97E]">
         <Icon name="spark" size={16} />
       </div>
-      <div className="reach-body">
-        <div className="reach-dots">
-          <span className="reach-dot" />
-          <span className="reach-dot" />
-          <span className="reach-dot" />
-        </div>
 
+      <div className="min-w-0 flex-1 space-y-2 pt-1">
         <div className="flex flex-wrap items-center gap-y-2">
           {STAGES.map((s, i) => {
             const isDone = i < stage;
@@ -39,28 +45,34 @@ export function MindReaching() {
               <div key={s.key} className="flex items-center">
                 {i > 0 && (
                   <span
-                    className={`mx-2 h-px w-5 transition-colors duration-500 sm:w-7 ${i <= stage
-                        ? "bg-gradient-to-r from-ember/70 to-ember/20"
-                        : "bg-[rgb(236_229_218/0.12)]"
-                      }`}
+                    className={cn(
+                      "mx-2 h-px w-4 transition-colors duration-200 sm:w-6",
+                      i <= stage
+                        ? "bg-[#8C652D]/60 dark:bg-[#C8A97E]/60"
+                        : "bg-[#03122B]/15 dark:bg-[#E2D1BD]/15"
+                    )}
                   />
                 )}
                 <span className="flex items-center gap-1.5">
                   <span
-                    className={`h-[7px] w-[7px] rounded-full transition-all duration-500 ${isActive
-                        ? "animate-[breathe_1.6s_ease-in-out_infinite] bg-ember-hi shadow-[0_0_10px_var(--ember-glow)]"
+                    className={cn(
+                      "h-2 w-2 rounded-full transition-colors duration-200",
+                      isActive
+                        ? "bg-[#8C652D] dark:bg-[#C8A97E]"
                         : isDone
-                          ? "bg-ember/60"
-                          : "bg-[rgb(236_229_218/0.16)]"
-                      }`}
+                          ? "bg-[#8C652D]/60 dark:bg-[#C8A97E]/60"
+                          : "bg-[#03122B]/20 dark:bg-[#E2D1BD]/20"
+                    )}
                   />
                   <span
-                    className={`font-mono text-[8.5px] uppercase tracking-[0.18em] transition-colors duration-500 ${isActive
-                        ? "text-ember-hi"
+                    className={cn(
+                      "text-[12px] font-medium transition-colors duration-200",
+                      isActive
+                        ? "text-[#03122B] dark:text-[#F4EFE6]"
                         : isDone
-                          ? "text-stone/70"
-                          : "text-stone/35"
-                      }`}
+                          ? "text-[#344156] dark:text-[#C8BFAE]"
+                          : "text-[#525B6C] dark:text-[#9E9487]"
+                    )}
                   >
                     {s.label}
                   </span>
@@ -70,10 +82,10 @@ export function MindReaching() {
           })}
         </div>
 
-        <span key={stage} className="reach-text fx-fade">
+        <p className="text-[12.5px] text-[#8C652D] dark:text-[#C8A97E]">
           {STAGES[stage].phrase}…
-        </span>
+        </p>
       </div>
-    </div>
+    </motion.div>
   );
 }

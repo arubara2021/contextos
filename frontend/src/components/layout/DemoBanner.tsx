@@ -1,5 +1,6 @@
 import { useDemo } from "../../hooks/useDemo";
 import { Icon } from "../shared/Icon";
+import { cn } from "../../lib/utils";
 
 export function DemoBanner() {
   const { isDemoActive, formattedRemaining, bannerHidden, hideBanner } = useDemo();
@@ -8,40 +9,43 @@ export function DemoBanner() {
   const isUrgent = formattedRemaining.startsWith("0");
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(10px_+_env(safe-area-inset-top))] z-toast flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(10px+env(safe-area-inset-top))] z-toast flex justify-center px-4">
       <div
-        className={[
-          "pointer-events-auto fx-slide-up flex items-center gap-3 rounded-full border px-4 py-2 shadow-lift backdrop-blur-xl",
+        className={cn(
+          "pointer-events-auto flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 shadow-lift backdrop-blur-xl",
           isUrgent
-            ? "border-flare/50 bg-flare/10 text-flare"
-            : "border-mineral/35 bg-coal/85 text-mineral",
-        ].join(" ")}
+            ? "border-flare/45 bg-flare/10 text-flare"
+            : "border-mineral/35 bg-coal/90 text-mineral"
+        )}
       >
         <span
-          className={[
+          className={cn(
             "h-2 w-2 flex-none rounded-full",
-            isUrgent ? "bg-flare fx-flicker" : "bg-mineral fx-breathe",
-          ].join(" ")}
+            isUrgent ? "bg-flare" : "bg-mineral"
+          )}
         />
 
-        <span className="t-mono text-[9px] uppercase tracking-[0.22em]">Sandbox</span>
+        <span className="font-mono text-[12px] font-medium  tracking-[0.01em]">
+          Sandbox
+        </span>
 
         <span
-          className={[
-            "t-mono text-[11px] font-semibold tabular-nums",
-            isUrgent ? "text-flare" : "text-bone",
-          ].join(" ")}
+          className={cn(
+            "font-mono text-[12px] font-semibold tabular-nums",
+            isUrgent ? "text-flare" : "text-bone"
+          )}
         >
           {formattedRemaining}
         </span>
 
-        <span className="t-mono hidden text-[8.5px] uppercase tracking-[0.16em] text-stone/70 sm:inline">
-          nothing saved
+        <span className="hidden font-mono text-[12px]  tracking-[0.01em] text-stone sm:inline">
+          temporary session
         </span>
 
         <button
+          type="button"
           onClick={hideBanner}
-          className="ml-1 grid h-6 w-6 place-items-center rounded-full text-stone/70 transition-colors hover:bg-soot hover:text-bone"
+          className="ml-0.5 grid h-7 w-7 place-items-center rounded-full text-stone transition-colors hover:bg-soot hover:text-bone touch-manipulation"
           aria-label="Hide sandbox banner"
         >
           <Icon name="close" size={11} />

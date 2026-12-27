@@ -1,8 +1,8 @@
 import {
   CONCEPT_TYPES,
-  RELATIONSHIP_TYPES,
   STRENGTH_CATEGORIES,
 } from "../constants";
+import { getThemeMode, getThemePalette } from "../styles/themePalette";
 import type { ConceptType, RelationshipType, StrengthCategory } from "../types";
 
 export interface RGB {
@@ -61,33 +61,47 @@ export function mixHex(a: string, b: string, t: number): RGB {
   };
 }
 
-const STRENGTH_STOPS: Array<{ at: number; hex: string }> = [
-  { at: 0, hex: "#46505B" },
-  { at: 0.04, hex: "#6E4A45" },
-  { at: 0.1, hex: "#FF5C49" },
-  { at: 0.25, hex: "#C23A2C" },
-  { at: 0.4, hex: "#C45A28" },
-  { at: 0.55, hex: "#E07530" },
-  { at: 0.7, hex: "#FF8A3D" },
-  { at: 0.85, hex: "#FFBE4A" },
-  { at: 1, hex: "#FFE6A8" },
+const STRENGTH_STOPS_LIGHT: Array<{ at: number; hex: string }> = [
+  { at: 0, hex: "#7A8699" },
+  { at: 0.08, hex: "#C0203E" },
+  { at: 0.18, hex: "#DC264A" },
+  { at: 0.35, hex: "#B56900" },
+  { at: 0.5, hex: "#8C7A00" },
+  { at: 0.68, hex: "#567A00" },
+  { at: 0.85, hex: "#467600" },
+  { at: 1, hex: "#2F5A00" },
+];
+
+const STRENGTH_STOPS_DARK: Array<{ at: number; hex: string }> = [
+  { at: 0, hex: "#5B6880" },
+  { at: 0.08, hex: "#FF7C92" },
+  { at: 0.18, hex: "#FF6680" },
+  { at: 0.35, hex: "#F2B44C" },
+  { at: 0.5, hex: "#E0D25A" },
+  { at: 0.68, hex: "#D4F272" },
+  { at: 0.85, hex: "#CCF44F" },
+  { at: 1, hex: "#E2FF84" },
 ];
 
 export function strengthColor(strength: number): string {
   const s = clamp01(strength);
-  for (let i = 0; i < STRENGTH_STOPS.length - 1; i++) {
-    const from = STRENGTH_STOPS[i];
-    const to = STRENGTH_STOPS[i + 1];
+  const stops = getThemeMode() === "dark" ? STRENGTH_STOPS_DARK : STRENGTH_STOPS_LIGHT;
+  for (let i = 0; i < stops.length - 1; i++) {
+    const from = stops[i];
+    const to = stops[i + 1];
     if (s >= from.at && s <= to.at) {
       const t = to.at === from.at ? 0 : (s - from.at) / (to.at - from.at);
       return rgbToHex(mixHex(from.hex, to.hex, t));
     }
   }
-  return STRENGTH_STOPS[STRENGTH_STOPS.length - 1].hex;
+  return stops[stops.length - 1].hex;
 }
 
 export function strengthGlow(strength: number, alphaScale = 1): string {
-  const alpha = (0.18 + clamp01(strength) * 0.56) * alphaScale;
+  const isDark = getThemeMode() === "dark";
+  const base = isDark ? 0.14 : 0.08;
+  const range = isDark ? 0.34 : 0.16;
+  const alpha = (base + clamp01(strength) * range) * alphaScale;
   return withAlpha(strengthColor(strength), alpha);
 }
 
@@ -100,17 +114,25 @@ export interface NodePalette {
 
 export function nodePalette(strength: number, conceptType?: string): NodePalette {
   const s = clamp01(strength);
+  const theme = getThemePalette();
   const heat = strengthColor(s);
   const rim = conceptType
-    ? rgbToHex(mixHex(heat, typeColor(conceptType as ConceptType), 0.28))
+    ? rgbToHex(mixHex(heat, typeColor(conceptType as ConceptType), 0.26))
     : heat;
-  const coreTarget = s > 0.4 ? "#FFF1CC" : "#0E0B09";
-  const coreMix = 0.12 + s * 0.3;
+  const coreTarget =
+    theme.mode === "dark"
+      ? s > 0.35
+        ? theme.nodeCoreHighlight
+        : theme.canvas
+      : s > 0.35
+        ? "#FFFFFF"
+        : "#D9E4FA";
+  const coreMix = theme.mode === "dark" ? 0.14 + s * 0.24 : 0.16 + s * 0.28;
   return {
     core: rgbToCss(mixHex(rim, coreTarget, coreMix)),
     rim,
-    glow: withAlpha(rim, 0.2 + s * 0.58),
-    label: "#ECE5DA",
+    glow: withAlpha(rim, (theme.mode === "dark" ? 0.18 : 0.12) + s * (theme.mode === "dark" ? 0.42 : 0.2)),
+    label: theme.fgPrimary,
   };
 }
 
@@ -119,21 +141,47 @@ export function nodeRadius(importance: number): number {
 }
 
 export function categoryColor(category: StrengthCategory): string {
-  return STRENGTH_CATEGORIES[category].color;
+  const theme = getThemePalette();
+  if (category === "strong") return theme.accent;
+  if (category === "fading") return theme.warn;
+  if (category === "critical") return theme.critical;
+  return theme.fgFaint;
 }
 
-export function categoryGlow(category: StrengthCategory, alpha = 0.4): string {
-  return withAlpha(STRENGTH_CATEGORIES[category].color, alpha);
+export function categoryGlow(category: StrengthCategory, alpha = 0.28): string {
+  return withAlpha(categoryColor(category), alpha);
 }
+
+const DARK_CONCEPT_COLORS: Record<ConceptType, string> = {
+  decision: "#8FA8FF",
+  problem: "#FF7C92",
+  fact: "#4FE0A6",
+  code: "#D4F272",
+  entity: "#FFB36B",
+  event: "#7DD9F2",
+  preference: "#C9A6FF",
+};
 
 export function typeColor(type: ConceptType): string {
-  return CONCEPT_TYPES[type]?.color ?? "#A29384";
+  if (getThemeMode() === "dark") {
+    return DARK_CONCEPT_COLORS[type] ?? getThemePalette().fgSecondary;
+  }
+  return CONCEPT_TYPES[type]?.color ?? STRENGTH_CATEGORIES.forgotten.color;
 }
 
-export function typeGlow(type: ConceptType, alpha = 0.4): string {
+export function typeGlow(type: ConceptType, alpha = 0.28): string {
   return withAlpha(typeColor(type), alpha);
 }
 
 export function relationshipColor(type: RelationshipType): string {
-  return RELATIONSHIP_TYPES[type]?.color ?? "rgba(236, 229, 218, 0.16)";
+  const theme = getThemePalette();
+  if (type === "related_to") return theme.edgeNeutral;
+  if (type === "causes") return withAlpha(theme.accent, theme.mode === "dark" ? 0.56 : 0.5);
+  if (type === "evolves_into") return withAlpha(theme.success, theme.mode === "dark" ? 0.54 : 0.48);
+  if (type === "replaces") return withAlpha(theme.critical, theme.mode === "dark" ? 0.52 : 0.46);
+  if (type === "part_of") return withAlpha(theme.accent2, theme.mode === "dark" ? 0.52 : 0.46);
+  if (type === "requires") {
+    return withAlpha(theme.mode === "dark" ? "#C4B5FD" : "#7C3AED", theme.mode === "dark" ? 0.52 : 0.46);
+  }
+  return theme.edgeNeutral;
 }

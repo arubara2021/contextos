@@ -1,18 +1,32 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  type PanInfo,
+} from "framer-motion";
 import { api } from "../../api";
 import { useMemoryDetail } from "../../hooks/useMemoryDetail";
 import { useReminders } from "../../hooks/useReminders";
 import { useCortexBridge } from "../../hooks/useCortexBridge";
+import { useIsMobile } from "../../hooks/useMediaQuery";
 import { DecayCurveChart } from "./DecayCurveChart";
 import { Icon } from "../shared/Icon";
+import { Button } from "../shared/Button";
+import {
+  EASE_CINEMATIC,
+  EASE_DRAWER,
+  SPRING_SHEET,
+} from "../shared/MotionPrimitives";
 import {
   CONCEPT_TYPES,
   CONCEPT_TYPE_ORDER,
   RELATIONSHIP_TYPES,
 } from "../../constants";
-import type { ConceptType } from "../../types";
+import type { ConceptType, StrengthCategory } from "../../types";
 import { formatDay } from "../../utils/date";
+import { cn } from "../../lib/utils";
 
 interface MemoryInspectorProps {
   bucketId: string | null;
@@ -20,8 +34,29 @@ interface MemoryInspectorProps {
   onReignited: (bucketId: string) => void;
 }
 
-const DISMISS_DISTANCE = 120;
-const VELOCITY_DISMISS = 0.6;
+const TYPE_CHIP_STYLES: Record<ConceptType, string> = {
+  fact: "border-mineral/35 bg-mineral-faint text-mineral",
+  decision: "border-ember/35 bg-ember-faint text-ember",
+  problem: "border-flare/35 bg-flare/10 text-flare",
+  code: "border-moss/35 bg-moss/10 text-moss",
+  entity: "border-warn/35 bg-warn/10 text-warn",
+  event: "border-mineral/35 bg-mineral-faint text-mineral",
+  preference: "border-flare/35 bg-flare/10 text-flare",
+};
+
+const CATEGORY_TEXT: Record<StrengthCategory, string> = {
+  strong: "text-ember",
+  fading: "text-warn",
+  critical: "text-flare",
+  forgotten: "text-faint",
+};
+
+const CATEGORY_BAR: Record<StrengthCategory, string> = {
+  strong: "bg-gradient-to-r from-ember-deep to-ember",
+  fading: "bg-warn",
+  critical: "bg-flare",
+  forgotten: "bg-faint",
+};
 
 export function MemoryInspector({
   bucketId,
@@ -29,28 +64,22 @@ export function MemoryInspector({
   onReignited,
 }: MemoryInspectorProps) {
   const open = bucketId !== null;
+  const isMobile = useIsMobile();
+  const reduced = useReducedMotion();
   const { detail, loading, refetch } = useMemoryDetail(bucketId);
   const bridge = useCortexBridge();
   const { reminders, boost, check } = useReminders();
+
   const [editing, setEditing] = useState(false);
   const [editCanonical, setEditCanonical] = useState("");
   const [editImportance, setEditImportance] = useState(5);
   const [editType, setEditType] = useState<ConceptType>("fact");
   const [reigniting, setReigniting] = useState(false);
   const [saving, setSaving] = useState(false);
+
   const lastDetailRef = useRef(detail);
   if (detail) lastDetailRef.current = detail;
   const shown = detail ?? lastDetailRef.current;
-
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const veilRef = useRef<HTMLDivElement>(null);
-  const draggingRef = useRef(false);
-  const startYRef = useRef(0);
-  const currentYRef = useRef(0);
-  const lastYRef = useRef(0);
-  const lastTimeRef = useRef(0);
-  const velocityRef = useRef(0);
-  const canDragRef = useRef(false);
 
   useEffect(() => {
     if (!detail) return;
@@ -69,128 +98,22 @@ export function MemoryInspector({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  const setSheetPosition = (y: number, animate: boolean) => {
-    const sheet = sheetRef.current;
-    const veil = veilRef.current;
-    if (!sheet) return;
-    if (animate) {
-      sheet.style.transition = "transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)";
-    } else {
-      sheet.style.transition = "none";
-    }
-    if (y >= 0) {
-      sheet.style.transform = `translateY(${y}px)`;
-    }
-    if (veil) {
-      const opacity = Math.max(0, 1 - y / 400);
-      veil.style.opacity = String(opacity);
-    }
-  };
-
-  const dismiss = () => {
-    const sheet = sheetRef.current;
-    const veil = veilRef.current;
-    if (sheet) {
-      sheet.style.transition = "transform 0.3s cubic-bezier(0.4, 0, 1, 1)";
-      sheet.style.transform = "translateY(110%)";
-    }
-    if (veil) {
-      veil.style.transition = "opacity 0.25s ease";
-      veil.style.opacity = "0";
-    }
-    setTimeout(() => {
+  const handleDragEnd = (
+    _event: MouseEvent | TouchEvent | PointerEvent,
+    info: PanInfo
+  ) => {
+    if (!isMobile) return;
+    if (info.offset.y > 110 || info.velocity.y > 420) {
       onClose();
-      if (sheet) {
-        sheet.style.transition = "none";
-        sheet.style.transform = "";
-      }
-      if (veil) {
-        veil.style.transition = "none";
-        veil.style.opacity = "";
-      }
-    }, 300);
-  };
-
-  const snapBack = () => {
-    setSheetPosition(0, true);
-  };
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    const scrollEl = sheetRef.current?.querySelector(".inspector-scroll");
-    if (scrollEl && scrollEl.scrollTop > 2) {
-      canDragRef.current = false;
-      return;
     }
-    canDragRef.current = true;
-    draggingRef.current = false;
-    startYRef.current = e.touches[0].clientY;
-    lastYRef.current = e.touches[0].clientY;
-    lastTimeRef.current = Date.now();
-    velocityRef.current = 0;
-    currentYRef.current = 0;
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!canDragRef.current) return;
-    const touchY = e.touches[0].clientY;
-    const now = Date.now();
-    const rawDelta = touchY - startYRef.current;
-
-    const dt = now - lastTimeRef.current;
-    if (dt > 0) {
-      const instantVelocity = (touchY - lastYRef.current) / dt;
-      velocityRef.current = velocityRef.current * 0.7 + instantVelocity * 0.3;
-    }
-    lastYRef.current = touchY;
-    lastTimeRef.current = now;
-
-    if (rawDelta > 0) {
-      if (!draggingRef.current && rawDelta > 8) {
-        draggingRef.current = true;
-        const sheet = sheetRef.current;
-        if (sheet) sheet.style.transition = "none";
-      }
-      if (draggingRef.current) {
-        const damped = rawDelta * 0.75;
-        currentYRef.current = damped;
-        setSheetPosition(damped, false);
-      }
-    } else {
-      if (draggingRef.current && currentYRef.current > 0) {
-        currentYRef.current = 0;
-        setSheetPosition(0, false);
-      }
-    }
-  };
-
-  const handleTouchEnd = () => {
-    if (!canDragRef.current) return;
-    canDragRef.current = false;
-
-    if (!draggingRef.current) {
-      return;
-    }
-
-    const dist = currentYRef.current;
-    const vel = velocityRef.current * 1000;
-
-    if (dist > DISMISS_DISTANCE || vel > VELOCITY_DISMISS * 1000) {
-      dismiss();
-    } else {
-      snapBack();
-    }
-
-    draggingRef.current = false;
-    currentYRef.current = 0;
-    velocityRef.current = 0;
   };
 
   const eligibleReminder = bucketId
     ? reminders.find(
-      (reminder) =>
-        !reminder.dismissed &&
-        reminder.memories.some((memory) => memory.bucketId === bucketId)
-    ) ?? reminders.find((reminder) => !reminder.dismissed)
+        (reminder) =>
+          !reminder.dismissed &&
+          reminder.memories.some((memory) => memory.bucketId === bucketId)
+      ) ?? reminders.find((reminder) => !reminder.dismissed)
     : undefined;
 
   const handleReignite = async () => {
@@ -236,73 +159,108 @@ export function MemoryInspector({
     : "";
   const primaryDefinition = shown?.items[0]?.definition ?? null;
 
-  return createPortal(
+  const bodyContent = (
     <>
-      <div
-        ref={veilRef}
-        className={`inspector-veil ${open ? "open" : ""}`}
-        onClick={() => dismiss()}
-      />
-      <aside
-        ref={sheetRef}
-        className={`inspector ${open ? "open" : ""}`}
-        aria-hidden={!open}
-      >
-        <div
-          className="inspector-drag-zone"
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-        >
-          <div className="inspector-grabber" />
+      {isMobile && (
+        <div className="flex flex-none cursor-grab justify-center pb-1 pt-2.5 active:cursor-grabbing">
+          <span className="h-1 w-10 rounded-full bg-line-strong" aria-hidden="true" />
         </div>
+      )}
+
+      <div className="flex flex-none items-center gap-2.5 border-b border-line px-5 py-4">
+        {shown ? (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[12px] font-medium  tracking-[0.01em]",
+              TYPE_CHIP_STYLES[shown.bucket.conceptType]
+            )}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+            {CONCEPT_TYPES[shown.bucket.conceptType]?.label ??
+              shown.bucket.conceptType}
+          </span>
+        ) : (
+          <span className="font-mono text-[12px]  tracking-[0.01em] text-stone">
+            Memory inspector
+          </span>
+        )}
 
         {shown && (
-          <>
-            <div className="inspector-head">
-              <span className="type-badge" data-type={shown.bucket.conceptType}>
-                {CONCEPT_TYPES[shown.bucket.conceptType]?.label ??
-                  shown.bucket.conceptType}
-              </span>
-              <span className="ml-auto" />
-              <button className="inspector-close" onClick={() => dismiss()} aria-label="Close memory panel">
-                <Icon name="close" size={16} />
-              </button>
-            </div>
+          <span className="font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
+            imp {shown.bucket.importance}/10
+          </span>
+        )}
 
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close memory panel"
+          className="ml-auto grid h-9 w-9 flex-none place-items-center rounded-xl text-stone transition-colors hover:bg-soot hover:text-bone active:scale-[0.95] touch-manipulation"
+        >
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+
+      {shown ? (
+        <>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
             {editing ? (
-              <div className="flex flex-col gap-4 px-6 pt-5">
-                <div className="field mb-0">
-                  <label className="label">Canonical name</label>
+              <div className="space-y-4 rounded-2xl border border-line-strong bg-soot/65 p-4">
+                <div>
+                  <label
+                    htmlFor="cortex-edit-canonical"
+                    className="mb-1.5 block font-mono text-[12px]  tracking-[0.01em] text-stone"
+                  >
+                    Canonical name
+                  </label>
                   <input
-                    className="input"
+                    id="cortex-edit-canonical"
                     value={editCanonical}
                     onChange={(event) => setEditCanonical(event.target.value)}
+                    className="min-h-[44px] w-full rounded-xl border border-line-strong bg-coal px-3.5 text-[16px] sm:text-[14px] text-bone focus:border-ember focus:outline-none"
                   />
                 </div>
-                <div className="field mb-0">
-                  <div className="flex items-baseline justify-between">
-                    <label className="label">Importance</label>
-                    <span className="t-mono text-[11px] text-ember-hi">
+
+                <div>
+                  <div className="mb-1.5 flex items-baseline justify-between">
+                    <label
+                      htmlFor="cortex-edit-importance"
+                      className="font-mono text-[12px]  tracking-[0.01em] text-stone"
+                    >
+                      Importance
+                    </label>
+                    <span className="font-mono text-[12px] font-medium text-ember tabular-nums">
                       {editImportance}/10
                     </span>
                   </div>
                   <input
+                    id="cortex-edit-importance"
                     type="range"
                     min={1}
                     max={10}
                     step={1}
                     value={editImportance}
-                    onChange={(event) => setEditImportance(Number(event.target.value))}
-                    className="w-full accent-ember"
+                    onChange={(event) =>
+                      setEditImportance(Number(event.target.value))
+                    }
+                    className="h-11 w-full cursor-pointer accent-ember"
                   />
                 </div>
-                <div className="field mb-0">
-                  <label className="label">Concept type</label>
+
+                <div>
+                  <label
+                    htmlFor="cortex-edit-type"
+                    className="mb-1.5 block font-mono text-[12px]  tracking-[0.01em] text-stone"
+                  >
+                    Concept type
+                  </label>
                   <select
-                    className="select"
+                    id="cortex-edit-type"
                     value={editType}
-                    onChange={(event) => setEditType(event.target.value as ConceptType)}
+                    onChange={(event) =>
+                      setEditType(event.target.value as ConceptType)
+                    }
+                    className="min-h-[44px] w-full rounded-xl border border-line-strong bg-coal px-3.5 text-[16px] sm:text-[14px] text-bone focus:border-ember focus:outline-none"
                   >
                     {CONCEPT_TYPE_ORDER.map((type) => (
                       <option key={type} value={type}>
@@ -311,47 +269,86 @@ export function MemoryInspector({
                     ))}
                   </select>
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    className="btn btn-primary btn-sm"
-                    onClick={() => void handleSave()}
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditing(false)}
                     disabled={saving}
                   >
-                    {saving ? "Saving…" : "Save"}
-                  </button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>
                     Cancel
-                  </button>
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => void handleSave()}
+                    loading={saving}
+                  >
+                    Save
+                  </Button>
                 </div>
               </div>
             ) : (
-              <div className="px-6 pt-4">
-                <p className="t-mono text-[8px] uppercase tracking-[0.28em] text-stone">
-                  Memory
+              <div className="mb-6">
+                <p className="font-mono text-[12px]  tracking-[0.01em] text-faint">
+                  Memory node
                 </p>
-                <h2 className="inspector-name">{shown.bucket.canonical}</h2>
-                {primaryDefinition && <p className="inspector-def">{primaryDefinition}</p>}
+                <h2 className="mt-1.5 font-display text-[clamp(22px,2.8vw,28px)] font-semibold leading-[1.12] tracking-[-0.02em] text-bone">
+                  {shown.bucket.canonical}
+                </h2>
+                {primaryDefinition && (
+                  <p className="mt-2.5 text-[14px] leading-relaxed text-stone">
+                    {primaryDefinition}
+                  </p>
+                )}
               </div>
             )}
 
-            <div className="inspector-scroll">
-              <section>
-                <p className="insp-section-label">Strength</p>
-                <div className="strength-meter" data-cat={shown.bucket.category}>
-                  <span className="strength-value">{strengthPct}%</span>
-                  <span className="strength-cat">{shown.bucket.category}</span>
+            <div className="space-y-6">
+              <section className="rounded-2xl border border-line bg-soot/50 p-4">
+                <div className="mb-2.5 flex items-baseline justify-between">
+                  <span className="font-mono text-[12px]  tracking-[0.01em] text-faint">
+                    Strength
+                  </span>
+                  <span className="font-mono text-[12px]  tracking-[0.01em] text-stone">
+                    {shown.bucket.category}
+                  </span>
                 </div>
-                <div className="strength-track">
-                  <div className="strength-fill" style={{ width: `${strengthPct}%` }} />
+
+                <div className="mb-2.5 flex items-baseline justify-between">
+                  <span
+                    className={cn(
+                      "font-mono text-[28px] font-semibold leading-none tabular-nums",
+                      CATEGORY_TEXT[shown.bucket.category]
+                    )}
+                  >
+                    {strengthPct}%
+                  </span>
+                  <span className="font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
+                    {shown.bucket.accessCount} accesses
+                  </span>
                 </div>
-                <div className="strength-meta">
-                  <span>{shown.bucket.accessCount} accesses</span>
-                  <span>{accessLabel}</span>
+
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-bark">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-[width] duration-500 ease-out-expo",
+                      CATEGORY_BAR[shown.bucket.category]
+                    )}
+                    style={{ width: `${strengthPct}%` }}
+                  />
                 </div>
+
+                <p className="mt-2.5 font-mono text-[12px]  tracking-[0.01em] text-faint">
+                  {accessLabel}
+                </p>
               </section>
 
               <section>
-                <p className="insp-section-label">Decay · 30 days</p>
+                <p className="mb-2.5 font-mono text-[12px]  tracking-[0.01em] text-faint">
+                  Decay · 30 days
+                </p>
                 <DecayCurveChart
                   points={shown.decayCurve}
                   strength={shown.bucket.strength}
@@ -361,10 +358,10 @@ export function MemoryInspector({
 
               {shown.relationships.length > 0 && (
                 <section>
-                  <p className="insp-section-label">
+                  <p className="mb-2.5 font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
                     Connections · {shown.relationships.length}
                   </p>
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1.5">
                     {shown.relationships.map((relationship) => {
                       const meta = RELATIONSHIP_TYPES[relationship.relationType];
                       const displayName =
@@ -374,18 +371,27 @@ export function MemoryInspector({
                       return (
                         <button
                           key={relationship.relationshipId}
-                          className="conn-row"
+                          type="button"
                           onClick={() =>
-                            jumpTo(relationship.connectedBucketName ?? relationship.connectedBucketId)
+                            jumpTo(
+                              relationship.connectedBucketName ??
+                                relationship.connectedBucketId
+                            )
                           }
+                          className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-line bg-soot/45 px-3 py-2 text-left transition-colors hover:border-line-strong hover:bg-soot active:scale-[0.99] touch-manipulation"
                         >
                           <span
-                            className={`conn-glyph ${relationship.direction === "incoming" ? "incoming" : ""}`}
+                            className={cn(
+                              "grid h-7 w-7 flex-none place-items-center rounded-lg border border-mineral/30 bg-mineral-faint font-mono text-[12px] text-mineral",
+                              relationship.direction === "incoming" && "-scale-x-100"
+                            )}
                           >
                             {meta?.symbol ?? "?"}
                           </span>
-                          <span className="conn-name">{displayName}</span>
-                          <span className="conn-type">
+                          <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-bone">
+                            {displayName}
+                          </span>
+                          <span className="flex-none font-mono text-[12px]  tracking-[0.01em] text-faint">
                             {relationship.direction === "incoming"
                               ? meta?.inverseLabel
                               : meta?.label}
@@ -399,15 +405,30 @@ export function MemoryInspector({
 
               {shown.items.length > 0 && (
                 <section>
-                  <p className="insp-section-label">Sources · {shown.items.length}</p>
-                  <div className="source-list">
+                  <p className="mb-2.5 font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
+                    Sources · {shown.items.length}
+                  </p>
+                  <div className="flex flex-col gap-2">
                     {shown.items.map((item) => (
-                      <div key={item.itemId} className="item-row">
-                        <p className="item-label">{item.label}</p>
-                        {item.definition && <p className="item-def">{item.definition}</p>}
-                        <div className="mt-2 flex items-center gap-2">
-                          {item.source && <span className="source-chip">{item.source}</span>}
-                          <span className="t-mono text-[9px] uppercase tracking-[0.16em] text-stone/60">
+                      <div
+                        key={item.itemId}
+                        className="rounded-xl border border-line bg-soot/45 p-3.5"
+                      >
+                        <p className="text-[13.5px] font-medium text-bone">
+                          {item.label}
+                        </p>
+                        {item.definition && (
+                          <p className="mt-1 text-[12.5px] leading-relaxed text-stone">
+                            {item.definition}
+                          </p>
+                        )}
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                          {item.source && (
+                            <span className="rounded-md border border-line bg-coal px-2 py-0.5 font-mono text-[12px] text-stone">
+                              {item.source}
+                            </span>
+                          )}
+                          <span className="font-mono text-[12px]  tracking-[0.01em] text-faint">
                             {formatDay(item.timestamp)}
                           </span>
                         </div>
@@ -417,48 +438,121 @@ export function MemoryInspector({
                 </section>
               )}
             </div>
-
-            <div className="inspector-foot">
-              <button
-                className={`reignite-btn ${reigniting ? "firing" : ""}`}
-                onClick={() => void handleReignite()}
-                disabled={!eligibleReminder || reigniting}
-                title={
-                  eligibleReminder
-                    ? "Boost this memory back to full strength"
-                    : "Fading memories reignite when a reminder exists"
-                }
-              >
-                <Icon name="refresh" size={16} />
-                {reigniting ? "Reigniting…" : "Reignite"}
-              </button>
-              <button
-                className="btn btn-ghost"
-                onClick={() => bridge.focus(shown.bucket.bucketId)}
-                aria-label="Focus in graph"
-              >
-                <Icon name="search" size={15} />
-              </button>
-              <button
-                className="btn btn-ghost"
-                onClick={() => setEditing(true)}
-                aria-label="Edit memory"
-              >
-                <Icon name="edit" size={15} />
-              </button>
-            </div>
-          </>
-        )}
-        {!shown && loading && (
-          <div className="flex flex-col gap-4 px-6 pt-8">
-            <div className="h-5 w-24 animate-pulse rounded-full bg-soot" />
-            <div className="h-9 w-3/4 animate-pulse rounded-lg bg-soot" />
-            <div className="h-4 w-full animate-pulse rounded bg-soot" />
-            <div className="h-24 w-full animate-pulse rounded-xl bg-soot" />
           </div>
-        )}
-      </aside>
-    </>,
+
+          <div className="flex flex-none items-center gap-2 border-t border-line bg-soot/45 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+            <Button
+              variant="primary"
+              className="flex-1"
+              onClick={() => void handleReignite()}
+              disabled={!eligibleReminder || reigniting}
+              loading={reigniting}
+              icon={<Icon name="refresh" size={15} />}
+              title={
+                eligibleReminder
+                  ? "Boost this memory back to full strength"
+                  : "Fading memories reignite when a reminder exists"
+              }
+            >
+              {reigniting ? "Reigniting…" : "Reignite"}
+            </Button>
+
+            <button
+              type="button"
+              onClick={() => bridge.focus(shown.bucket.bucketId)}
+              aria-label="Focus in graph"
+              title="Focus in graph"
+              className="grid h-11 w-11 flex-none place-items-center rounded-xl border border-line-strong bg-coal text-stone transition-colors hover:border-ember/35 hover:text-bone active:scale-[0.96] touch-manipulation"
+            >
+              <Icon name="search" size={16} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEditing((value) => !value)}
+              aria-label="Edit memory"
+              title="Edit memory"
+              className={cn(
+                "grid h-11 w-11 flex-none place-items-center rounded-xl border transition-colors active:scale-[0.96] touch-manipulation",
+                editing
+                  ? "border-ember/40 bg-ember-faint text-ember"
+                  : "border-line-strong bg-coal text-stone hover:border-ember/35 hover:text-bone"
+              )}
+            >
+              <Icon name="edit" size={16} />
+            </button>
+          </div>
+        </>
+      ) : loading ? (
+        <div className="flex flex-1 flex-col gap-4 px-5 pt-6">
+          <div className="h-5 w-24 rounded-full bg-soot/80" />
+          <div className="h-8 w-3/4 rounded-lg bg-soot/80" />
+          <div className="h-4 w-full rounded bg-soot/70" />
+          <div className="h-28 w-full rounded-2xl bg-soot/70" />
+        </div>
+      ) : null}
+    </>
+  );
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="memory-inspector-scrim"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0.08 : 0.22, ease: EASE_CINEMATIC }}
+          className="fixed inset-0 z-[58] backdrop-blur-[2px]"
+          style={{ background: "var(--scrim-bg)" }}
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+
+      {open && !isMobile && (
+        <motion.aside
+          key="memory-inspector-desktop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={shown?.bucket.canonical ?? "Memory inspector"}
+          data-dock-blocked="true"
+          initial={reduced ? { opacity: 0 } : { x: "100%" }}
+          animate={{ x: 0, opacity: 1 }}
+          exit={reduced ? { opacity: 0 } : { x: "100%" }}
+          transition={
+            reduced
+              ? { duration: 0.08 }
+              : { duration: 0.34, ease: EASE_DRAWER }
+          }
+          className="fixed inset-y-0 right-0 z-[60] flex w-[min(420px,94vw)] flex-col overflow-hidden border-l border-line-strong bg-coal shadow-lift"
+        >
+          {bodyContent}
+        </motion.aside>
+      )}
+
+      {open && isMobile && (
+        <motion.aside
+          key="memory-inspector-mobile"
+          role="dialog"
+          aria-modal="true"
+          aria-label={shown?.bucket.canonical ?? "Memory inspector"}
+          data-dock-blocked="true"
+          initial={reduced ? { opacity: 0 } : { y: "100%" }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={reduced ? { opacity: 0 } : { y: "100%" }}
+          transition={reduced ? { duration: 0.08 } : SPRING_SHEET}
+          drag={reduced ? false : "y"}
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={{ top: 0.06, bottom: 0.45 }}
+          onDragEnd={handleDragEnd}
+          style={{ bottom: "var(--kb, 0px)" }}
+          className="fixed inset-x-0 bottom-0 z-[64] flex max-h-[88dvh] flex-col overflow-hidden rounded-t-[24px] border-t border-line-strong bg-coal shadow-lift"
+        >
+          {bodyContent}
+        </motion.aside>
+      )}
+    </AnimatePresence>,
     document.body
   );
 }

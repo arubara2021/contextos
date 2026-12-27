@@ -1,29 +1,27 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { strengthColor } from "../../utils/color";
-import { strengthCategory, STRENGTH_CATEGORIES, CONCEPT_TYPES } from "../../constants";
-import type { ConceptType } from "../../types";
+import { useId, useMemo, useState } from "react";
+import { cn } from "../../lib/utils";
 
-interface Memory {
+interface MemoryItem {
   label: string;
-  sub: string;
-  type: ConceptType;
+  kind: string;
+  lastSeen: string;
   rate: number;
   strength: number;
 }
 
-const INITIAL: Memory[] = [
-  { label: "Group Relative Policy Optimization", sub: "fact · used today", type: "fact", rate: 0.1, strength: 0.94 },
-  { label: "Switched the cache to a partitioned LRU", sub: "decision · two days idle", type: "decision", rate: 0.2, strength: 0.58 },
-  { label: "The repeated read on the orders endpoint", sub: "problem · six days idle", type: "problem", rate: 0.34, strength: 0.3 },
-  { label: "That onboarding call from March", sub: "event · three weeks idle", type: "event", rate: 0.5, strength: 0.08 },
+const INITIAL: MemoryItem[] = [
+  { label: "Group Relative Policy Optimization", kind: "Fact", lastSeen: "recalled today", rate: 0.1, strength: 0.94 },
+  { label: "Switched the cache to a partitioned LRU", kind: "Decision", lastSeen: "2 days idle", rate: 0.2, strength: 0.58 },
+  { label: "Repeated read on the orders endpoint", kind: "Problem", lastSeen: "6 days idle", rate: 0.34, strength: 0.3 },
+  { label: "That onboarding call from March", kind: "Event", lastSeen: "3 weeks idle", rate: 0.5, strength: 0.08 },
 ];
 
-const W = 560;
-const H = 300;
-const PL = 30;
-const PR = 16;
-const PT = 16;
-const PB = 30;
+const W = 600;
+const H = 264;
+const PL = 36;
+const PR = 18;
+const PT = 22;
+const PB = 32;
 const IW = W - PL - PR;
 const IH = H - PT - PB;
 
@@ -47,203 +45,225 @@ function buildCurve(rate: number): { line: string; area: string } {
   return { line, area };
 }
 
+function strengthLabel(strength: number): string {
+  if (strength >= 0.75) return "Fresh";
+  if (strength >= 0.45) return "Warm";
+  if (strength >= 0.2) return "Cooling";
+  return "Fading";
+}
+
+/**
+ * Editorial retention ledger: ruled memory index beside an expansive monoline
+ * exponential curve. Monochrome ink + warm brass, zero boxy spreadsheet chrome.
+ */
 export function DecayDemo() {
-  const gradId = useId().replace(/[^a-zA-Z0-9]/g, "g");
-  const [rows, setRows] = useState<Memory[]>(INITIAL);
+  const gradId = useId().replace(/[^a-zA-Z0-9]/g, "d");
+  const [rows, setRows] = useState<MemoryItem[]>(INITIAL);
   const [active, setActive] = useState(0);
-  const [burst, setBurst] = useState(false);
-  const hoverRef = useRef<Record<number, boolean>>({});
-  const touchRef = useRef(0);
-  const activeRef = useRef(0);
-  const burstTimer = useRef<number | null>(null);
-
-  useEffect(() => {
-    activeRef.current = active;
-  }, [active]);
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setRows((prev) =>
-        prev.map((row, i) => {
-          if (hoverRef.current[i]) {
-            return { ...row, strength: Math.min(1, row.strength + (1 - row.strength) * 0.12) };
-          }
-          return { ...row, strength: Math.max(0.04, row.strength * (1 - row.rate * 0.006)) };
-        })
-      );
-    }, 70);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const fireBurst = () => {
-    setBurst(true);
-    if (burstTimer.current !== null) window.clearTimeout(burstTimer.current);
-    burstTimer.current = window.setTimeout(() => setBurst(false), 820);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (burstTimer.current !== null) window.clearTimeout(burstTimer.current);
-    };
-  }, []);
-
-  const useMemory = (i: number, byUser: boolean) => {
-    if (byUser) touchRef.current = Date.now();
-    setActive(i);
-    setRows((prev) =>
-      prev.map((row, idx) =>
-        idx === i ? { ...row, strength: Math.max(row.strength, 0.94) } : row
-      )
-    );
-    fireBurst();
-  };
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      if (Date.now() - touchRef.current < 6000) return;
-      useMemory((activeRef.current + 1) % INITIAL.length, false);
-    }, 4200);
-    return () => window.clearInterval(id);
-  }, []);
 
   const mem = rows[active];
-  const heat = strengthColor(mem.strength);
-  const cat = strengthCategory(mem.strength);
-  const catMeta = STRENGTH_CATEGORIES[cat];
-  const typeMeta = CONCEPT_TYPES[mem.type];
   const pct = Math.round(mem.strength * 100);
   const day = dayOf(mem.strength, mem.rate);
   const curve = useMemo(() => buildCurve(mem.rate), [mem.rate]);
   const px = xAt(day);
   const py = yAt(mem.strength);
-  const C = 2 * Math.PI * 44;
+  const status = strengthLabel(mem.strength);
+  const arcLen = Math.PI * 66;
 
-  const reignite = () => {
-    touchRef.current = Date.now();
+  const recall = () => {
     setRows((prev) =>
-      prev.map((row, idx) => (idx === active ? { ...row, strength: 0.96 } : row))
+      prev.map((row, idx) =>
+        idx === active ? { ...row, strength: 0.96, lastSeen: "recalled just now" } : row
+      )
     );
-    fireBurst();
+  };
+
+  const passWeek = () => {
+    setRows((prev) =>
+      prev.map((row, idx) => {
+        if (idx !== active) return row;
+        const nextStrength = Math.max(0.04, row.strength * Math.pow(1 - row.rate, 7));
+        const nextDay = Math.round(dayOf(nextStrength, row.rate));
+        return {
+          ...row,
+          strength: nextStrength,
+          lastSeen: `${nextDay} days idle`,
+        };
+      })
+    );
   };
 
   return (
-    <div className="theatre">
-      <div className="theatre-rail" role="tablist" aria-label="Memories">
+    <div className="lp-ledger">
+      {/* Left ruled memory index */}
+      <div className="lp-ledger-list" role="tablist" aria-label="Example memories">
         {rows.map((row, i) => {
           const rowPct = Math.round(row.strength * 100);
-          const rowHeat = strengthColor(row.strength);
+          const isSelected = i === active;
           return (
             <button
               key={row.label}
+              type="button"
               role="tab"
-              aria-selected={i === active}
-              className={`theatre-row ${i === active ? "is-active" : ""}`}
-              onMouseEnter={() => {
-                hoverRef.current[i] = true;
-                setActive(i);
-              }}
-              onMouseLeave={() => {
-                hoverRef.current[i] = false;
-              }}
-              onFocus={() => {
-                hoverRef.current[i] = true;
-                setActive(i);
-              }}
-              onBlur={() => {
-                hoverRef.current[i] = false;
-              }}
-              onClick={() => useMemory(i, true)}
+              aria-selected={isSelected}
+              onClick={() => setActive(i)}
+              className={cn("lp-ledger-row", isSelected && "is-active")}
             >
-              <span
-                className="theatre-dot"
-                style={{ background: CONCEPT_TYPES[row.type].color, boxShadow: `0 0 8px ${CONCEPT_TYPES[row.type].color}` }}
-              />
-              <span className="theatre-row-meta">
-                <span className="theatre-row-label">{row.label}</span>
-                <span className="theatre-row-sub">{row.sub}</span>
-                <span className="theatre-bar">
-                  <span
-                    className="theatre-bar-fill"
-                    style={{ width: `${rowPct}%`, background: rowHeat, boxShadow: `0 0 8px ${rowHeat}` }}
-                  />
-                </span>
-              </span>
-              <span className="theatre-row-pct" style={{ color: rowHeat }}>
-                {rowPct}%
+              <div className="lp-ledger-row-top">
+                <span className="lp-ledger-row-title">{row.label}</span>
+                <span className="lp-ledger-row-pct">{rowPct}%</span>
+              </div>
+              <div className="lp-ledger-row-meta">
+                <span>{row.kind}</span>
+                <span>{row.lastSeen}</span>
+              </div>
+              <span className="lp-ledger-track" aria-hidden="true">
+                <span
+                  className="lp-ledger-fill"
+                  style={{ width: `${rowPct}%` }}
+                />
               </span>
             </button>
           );
         })}
       </div>
 
-      <div className="theatre-stage">
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      {/* Right open retention field */}
+      <div className="lp-ledger-stage" role="tabpanel">
+        <div className="lp-ledger-head">
+          <div className="lp-ledger-head-copy">
+            <p className="lp-ledger-eyebrow">{mem.kind} — 30-day retention</p>
+            <h3 className="lp-ledger-title">{mem.label}</h3>
+          </div>
+
+          {/* Minimal hairline semicircle gauge */}
+          <div className="lp-ledger-gauge" aria-label={`Strength ${pct} percent, ${status}`}>
+            <svg viewBox="0 0 80 46" className="lp-gauge-svg" aria-hidden="true">
+              <path
+                d="M7 40 A33 33 0 0 1 73 40"
+                fill="none"
+                stroke="var(--lp-line-strong)"
+                strokeWidth="3"
+                strokeLinecap="round"
+              />
+              <path
+                d="M7 40 A33 33 0 0 1 73 40"
+                fill="none"
+                stroke="var(--lp-brass)"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeDasharray={arcLen}
+                strokeDashoffset={arcLen * (1 - mem.strength)}
+                className="lp-gauge-arc"
+              />
+            </svg>
+            <div className="lp-gauge-text">
+              <strong>{pct}%</strong>
+              <span>{status}</span>
+            </div>
+          </div>
+        </div>
+
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="lp-decay-svg"
+          role="img"
+          aria-label={`Exponential decay curve for ${mem.label} at ${pct}% strength`}
+        >
           <defs>
-            <linearGradient id={`${gradId}area`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={heat} stopOpacity="0.3" />
-              <stop offset="1" stopColor={heat} stopOpacity="0" />
+            <linearGradient id={`area-${gradId}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--lp-brass)" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="var(--lp-brass)" stopOpacity="0" />
             </linearGradient>
           </defs>
-          {[7.5, 15, 22.5].map((v) => (
-            <line key={v} x1={xAt(v)} x2={xAt(v)} y1={PT} y2={H - PB} className="th-vline" />
-          ))}
-          {[0.7, 0.4, 0.1].map((v) => (
+
+          {[0, 0.25, 0.5, 0.75, 1].map((v) => (
             <g key={v}>
-              <line x1={PL} x2={W - PR} y1={yAt(v)} y2={yAt(v)} className="th-line" />
-              <text x={W - PR} y={yAt(v) - 5} textAnchor="end" className="th-text">
-                {STRENGTH_CATEGORIES[strengthCategory(v + 0.001)].label.toLowerCase()}
+              <line
+                x1={PL}
+                x2={W - PR}
+                y1={yAt(v)}
+                y2={yAt(v)}
+                stroke="var(--lp-ink)"
+                strokeOpacity={v === 0 ? 0.2 : 0.08}
+                strokeDasharray={v === 0 ? undefined : "2 6"}
+              />
+              <text x={PL - 10} y={yAt(v) + 4} textAnchor="end" className="lp-axis-label">
+                {Math.round(v * 100)}
               </text>
             </g>
           ))}
-          <path d={curve.area} fill={`url(#${gradId}area)`} />
-          <path d={curve.line} className="th-curve" style={{ stroke: heat }} />
-          <line x1={px} x2={px} y1={py} y2={yAt(0)} className="th-drop" style={{ stroke: heat }} />
-          {burst && <circle cx={px} cy={py} r={10} className="th-burst" style={{ stroke: heat }} />}
-          <circle cx={px} cy={py} r={11} className="th-point-glow" style={{ fill: heat }} />
-          <circle cx={px} cy={py} r={4.5} className="th-point" style={{ fill: heat }} />
-          <text x={PL} y={H - 8} className="th-text">now</text>
-          <text x={xAt(15)} y={H - 8} textAnchor="middle" className="th-text">15d</text>
-          <text x={W - PR} y={H - 8} textAnchor="end" className="th-text">30d</text>
-        </svg>
-        <span className="theatre-stage-tag">
-          live decay curve · {(mem.rate * 100).toFixed(0)}%/day
-        </span>
-        <span className="theatre-stage-days">day {Math.round(day)} / 30</span>
-      </div>
 
-      <div className="theatre-dial">
-        <div className="dial-wrap">
-          <svg viewBox="0 0 120 120" className="dial-svg" aria-hidden="true">
-            <circle cx={60} cy={60} r={44} className="dial-track" />
-            <circle
-              cx={60}
-              cy={60}
-              r={44}
-              className={`dial-fill ${burst ? "fx-ignite" : ""}`}
-              style={{
-                stroke: heat,
-                strokeDasharray: C,
-                strokeDashoffset: C * (1 - mem.strength),
-              }}
+          {[0, 10, 20, 30].map((d) => (
+            <text key={d} x={xAt(d)} y={H - 8} textAnchor="middle" className="lp-axis-label">
+              {d === 30 ? "Day 30" : `D${d}`}
+            </text>
+          ))}
+
+          <g key={`${mem.label}-${mem.strength.toFixed(3)}`}>
+            <path d={curve.area} fill={`url(#area-${gradId})`} className="lp-curve-area" />
+            <path
+              d={curve.line}
+              pathLength={1}
+              fill="none"
+              stroke="var(--lp-ink)"
+              strokeOpacity="0.88"
+              strokeWidth="2"
+              strokeLinecap="round"
+              className="lp-curve-line"
             />
-          </svg>
-          <div className="dial-center">
-            <span className="dial-pct" style={{ color: heat }}>{pct}%</span>
-            <span className="dial-cat" style={{ color: catMeta.color }}>{catMeta.label}</span>
+          </g>
+
+          <line
+            x1={px}
+            x2={px}
+            y1={py}
+            y2={yAt(0)}
+            stroke="var(--lp-brass)"
+            strokeOpacity="0.55"
+            strokeDasharray="3 4"
+            className="lp-decay-drop"
+          />
+          <circle
+            cx={px}
+            cy={py}
+            r="9"
+            fill="none"
+            stroke="var(--lp-brass)"
+            strokeOpacity="0.65"
+            strokeWidth="1.2"
+            className="lp-topo-ripple"
+          />
+          <circle cx={px} cy={py} r="4.8" fill="var(--lp-brass)" stroke="var(--lp-surface-canvas)" strokeWidth="1.8" />
+        </svg>
+
+        <div className="lp-ledger-foot">
+          <div className="lp-ledger-stats">
+            <span>
+              Idle <strong>{day < 1 ? "just now" : `${day.toFixed(1)}d`}</strong>
+            </span>
+            <span>
+              Daily decay <strong>{Math.round(mem.rate * 100)}%</strong>
+            </span>
+          </div>
+
+          <div className="lp-ledger-actions">
+            <button
+              type="button"
+              className="btn-orbit btn-orbit--primary btn-orbit--sm"
+              onClick={recall}
+            >
+              Recall memory
+            </button>
+            <button
+              type="button"
+              className="btn-orbit btn-orbit--ghost btn-orbit--sm"
+              onClick={passWeek}
+            >
+              Let 7 days pass
+            </button>
           </div>
         </div>
-        <span
-          className="theatre-type"
-          style={{ color: typeMeta.color, borderColor: typeMeta.color }}
-        >
-          {typeMeta.label}
-        </span>
-        <button className="theatre-reignite" onClick={reignite}>
-          Reignite
-        </button>
-        <p className="theatre-note">
-          Hover or tap a memory to use it. Click reignite and watch the point fly back to white-gold.
-        </p>
       </div>
     </div>
   );

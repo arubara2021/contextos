@@ -1,38 +1,45 @@
 import type { Config } from "tailwindcss";
 
 export default {
-  darkMode: "class",
+  darkMode: ["class", '[data-theme="dark"]'],
+  future: {
+    hoverOnlyWhenSupported: true,
+  },
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        void: "#0E0B09",
-        coal: "#161110",
-        soot: "#1E1714",
-        bark: "#282019",
-        bone: "#ECE5DA",
-        stone: "#A29384",
-        line: "rgb(236 229 218 / 0.08)",
-        "line-strong": "rgb(236 229 218 / 0.15)",
+        void: "rgb(var(--bg-canvas-rgb) / <alpha-value>)",
+        coal: "rgb(var(--bg-surface-1-rgb) / <alpha-value>)",
+        soot: "rgb(var(--bg-surface-2-rgb) / <alpha-value>)",
+        bark: "rgb(var(--bg-surface-3-rgb) / <alpha-value>)",
+        bone: "rgb(var(--fg-primary-rgb) / <alpha-value>)",
+        stone: "rgb(var(--fg-secondary-rgb) / <alpha-value>)",
+        faint: "rgb(var(--fg-faint-rgb) / <alpha-value>)",
+        line: "rgb(var(--line-rgb) / 0.095)",
+        "line-strong": "rgb(var(--line-rgb) / 0.17)",
         ember: {
-          DEFAULT: "#FF8A3D",
-          hi: "#FFB15C",
-          deep: "#C8551F",
-          faint: "rgb(255 138 61 / 0.12)",
+          DEFAULT: "rgb(var(--accent-primary-rgb) / <alpha-value>)",
+          hi: "rgb(var(--accent-hi-rgb) / <alpha-value>)",
+          deep: "rgb(var(--accent-deep-rgb) / <alpha-value>)",
+          faint: "rgb(var(--accent-primary-rgb) / 0.1)",
         },
-        flare: "#FF5C49",
+        flare: "rgb(var(--critical-rgb) / <alpha-value>)",
+        warn: "rgb(var(--warn-rgb) / <alpha-value>)",
         mineral: {
-          DEFAULT: "#8FD8D2",
-          hi: "#C4EFEB",
-          deep: "#4E9B95",
-          faint: "rgb(143 216 210 / 0.10)",
+          DEFAULT: "rgb(var(--accent-2-rgb) / <alpha-value>)",
+          hi: "rgb(var(--accent-2-hi-rgb) / <alpha-value>)",
+          deep: "rgb(var(--accent-2-deep-rgb) / <alpha-value>)",
+          faint: "rgb(var(--accent-2-rgb) / 0.1)",
         },
-        moss: "#9DB98A",
+        signal: "rgb(var(--signal-rgb) / <alpha-value>)",
+        moss: "rgb(var(--success-rgb) / <alpha-value>)",
+        "on-accent": "rgb(var(--on-accent-rgb) / <alpha-value>)",
       },
       fontFamily: {
-        display: ['"Bricolage Grotesque"', "Georgia", "serif"],
-        sans: ['"Instrument Sans"', "system-ui", "sans-serif"],
-        mono: ['"Spline Sans Mono"', "ui-monospace", "monospace"],
+        display: ['"Space Grotesk"', '"Avenir Next"', '"Segoe UI"', "system-ui", "sans-serif"],
+        sans: ['"DM Sans"', '"Segoe UI"', "system-ui", "-apple-system", "sans-serif"],
+        mono: ['"IBM Plex Mono"', "ui-monospace", '"SF Mono"', '"Cascadia Code"', "Menlo", "Consolas", "monospace"],
       },
       spacing: {
         "4.5": "1.125rem",
@@ -55,21 +62,24 @@ export default {
         "120": "30rem",
       },
       boxShadow: {
-        ember: "0 0 22px -4px rgb(255 138 61 / 0.5)",
-        "ember-lg": "0 0 60px -10px rgb(255 138 61 / 0.55)",
-        mineral: "0 0 22px -4px rgb(143 216 210 / 0.45)",
-        lift: "0 24px 60px -24px rgb(0 0 0 / 0.85)",
-        hairline: "inset 0 1px 0 rgb(255 255 255 / 0.045)",
+        soft: "var(--shadow-soft)",
+        ember: "var(--shadow-ember)",
+        "ember-lg": "var(--shadow-ember-lg)",
+        mineral: "var(--shadow-mineral)",
+        lift: "var(--shadow-lift)",
+        hairline: "var(--shadow-hairline)",
       },
       backgroundImage: {
-        "void-fade":
-          "linear-gradient(180deg, #12100D 0%, #0E0B09 45%, #0B0807 100%)",
+        "void-fade": "var(--ambient-bg)",
         "ember-radial":
-          "radial-gradient(circle at 50% 120%, rgb(255 138 61 / 0.14), transparent 60%)",
-        panel: "linear-gradient(165deg, #1E1714 0%, #161110 100%)",
+          "radial-gradient(circle at 50% 110%, rgb(var(--accent-primary-rgb) / 0.12), transparent 60%)",
+        panel: "var(--panel-bg)",
       },
       borderRadius: {
+        "2xl": "20px 6px 20px 6px",
+        "3xl": "26px 8px 26px 8px",
         "4xl": "2rem",
+        notch: "18px 5px 18px 5px",
       },
       zIndex: {
         canvas: "1",
@@ -91,110 +101,58 @@ export default {
         550: "550ms",
       },
       transitionTimingFunction: {
-        "ease-out-expo": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "ease-out-expo": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "ease-drawer": "cubic-bezier(0.32, 0.72, 0, 1)",
         "ease-spring": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "ease-snap": "cubic-bezier(0.2, 0.8, 0.2, 1)",
       },
       keyframes: {
-        flicker: {
-          "0%, 100%": { opacity: "1" },
-          "8%": { opacity: "0.55" },
-          "16%": { opacity: "0.9" },
-          "38%": { opacity: "0.45" },
-          "54%": { opacity: "0.95" },
-          "72%": { opacity: "0.6" },
-          "86%": { opacity: "1" },
-        },
-        breathe: {
-          "0%, 100%": { transform: "scale(1)", opacity: "0.85" },
-          "50%": { transform: "scale(1.08)", opacity: "1" },
-        },
-        reignite: {
-          "0%": {
-            transform: "scale(0.7)",
-            filter: "brightness(2.4) saturate(1.6)",
-            opacity: "0.4",
-          },
-          "60%": { transform: "scale(1.18)", filter: "brightness(1.6)" },
-          "100%": {
-            transform: "scale(1)",
-            filter: "brightness(1)",
-            opacity: "1",
-          },
-        },
-        scanline: {
-          "0%": { transform: "translateX(-100%)" },
-          "100%": { transform: "translateX(100%)" },
-        },
-        drift: {
-          "0%": { transform: "translate3d(0, 0, 0)", opacity: "0" },
-          "12%": { opacity: "0.9" },
-          "85%": { opacity: "0.5" },
-          "100%": {
-            transform: "translate3d(var(--drift-x, 24px), -120px, 0)",
-            opacity: "0",
-          },
-        },
-        rise: {
-          from: { opacity: "0", transform: "translateY(18px)" },
-          to: { opacity: "1", transform: "translateY(0)" },
-        },
-        "pulse-ring": {
-          "0%": { transform: "scale(0.4)", opacity: "0.9" },
-          "100%": { transform: "scale(1.6)", opacity: "0" },
-        },
-        shimmer: {
-          "0%": { transform: "translateX(-120%)" },
-          "60%, 100%": { transform: "translateX(160%)" },
-        },
-        blink: {
-          "50%": { opacity: "0" },
-        },
-        signal: {
-          "0%": { offsetDistance: "0%", opacity: "0" },
-          "10%": { opacity: "1" },
-          "90%": { opacity: "1" },
-          "100%": { offsetDistance: "100%", opacity: "0" },
-        },
         "sheet-in": {
-          from: { opacity: "0.6", transform: "translateY(24px)" },
+          from: { opacity: "0.4", transform: "translateY(24px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
         "popover-in": {
-          from: {
-            opacity: "0",
-            transform: "translateY(-6px) scale(0.985)",
-          },
-          to: {
-            opacity: "1",
-            transform: "translateY(0) scale(1)",
-          },
+          from: { opacity: "0", transform: "translateY(-4px) scale(0.97)" },
+          to: { opacity: "1", transform: "translateY(0) scale(1)" },
         },
         "camera-settle": {
-          from: { opacity: "0.92", transform: "scale(1.015)" },
+          from: { opacity: "0.94", transform: "scale(1.012)" },
           to: { opacity: "1", transform: "scale(1)" },
         },
         "graph-enter": {
-          from: { opacity: "0", transform: "scale(1.02)" },
+          from: { opacity: "0", transform: "scale(0.985)" },
           to: { opacity: "1", transform: "scale(1)" },
+        },
+        "signal-dash": {
+          to: { strokeDashoffset: "-64" },
+        },
+        orbit: {
+          to: { transform: "rotate(360deg)" },
+        },
+        "scan-sweep": {
+          "0%": { transform: "translateY(-10%)", opacity: "0" },
+          "15%": { opacity: "0.85" },
+          "85%": { opacity: "0.85" },
+          "100%": { transform: "translateY(110%)", opacity: "0" },
+        },
+        "pulse-ring": {
+          "0%": { transform: "scale(0.82)", opacity: "0.7" },
+          "100%": { transform: "scale(1.75)", opacity: "0" },
+        },
+        "rise-in": {
+          from: { opacity: "0", transform: "translateY(14px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
         },
       },
       animation: {
-        flicker: "flicker 2.6s ease-in-out infinite",
-        breathe: "breathe 4.2s ease-in-out infinite",
-        reignite: "reignite 0.9s cubic-bezier(0.22, 1, 0.36, 1)",
-        scanline: "scanline 1.8s ease-in-out infinite",
-        drift: "drift 12s linear infinite",
-        rise: "rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both",
-        "pulse-ring":
-          "pulse-ring 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite",
-        shimmer: "shimmer 3.2s ease-in-out infinite",
-        blink: "blink 1.1s steps(2) infinite",
-        signal: "signal 1.4s ease-in-out infinite",
-        "sheet-in": "sheet-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both",
-        "popover-in": "popover-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both",
-        "camera-settle":
-          "camera-settle 0.52s cubic-bezier(0.22, 1, 0.36, 1) both",
-        "graph-enter": "graph-enter 0.6s cubic-bezier(0.22, 1, 0.36, 1) both",
+        "sheet-in": "sheet-in 0.32s cubic-bezier(0.32, 0.72, 0, 1) both",
+        "popover-in": "popover-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "camera-settle": "camera-settle 0.42s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "graph-enter": "graph-enter 0.44s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "signal-dash": "signal-dash 2.4s linear infinite",
+        "orbit-slow": "orbit 26s linear infinite",
+        "scan-sweep": "scan-sweep 5.5s cubic-bezier(0.4, 0, 0.2, 1) infinite",
+        "rise-in": "rise-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both",
       },
     },
   },

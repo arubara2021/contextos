@@ -7,7 +7,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Icon } from "../shared/Icon";
+import { EASE_CINEMATIC } from "../shared/MotionPrimitives";
 import type { ChatMessage } from "../../types";
 import { formatClock } from "../../utils/date";
 
@@ -61,9 +63,13 @@ function copyToClipboard(text: string, done: () => void): void {
   legacyCopy(text, done);
 }
 
-function prefersReducedMotion(): boolean {
+function shouldSkipStreamReveal(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    window.matchMedia("(pointer: coarse)").matches ||
+    window.matchMedia("(max-width: 767px)").matches
+  );
 }
 
 function CopyButton({ text }: { text: string }) {
@@ -112,12 +118,12 @@ function isBlockStart(line: string): boolean {
 }
 
 function renderInline(text: string): ReactNode[] {
+  const re = new RegExp(INLINE_RE.source, "g");
   const nodes: ReactNode[] = [];
   let last = 0;
   let i = 0;
   let m: RegExpExecArray | null;
-  INLINE_RE.lastIndex = 0;
-  while ((m = INLINE_RE.exec(text)) !== null) {
+  while ((m = re.exec(text)) !== null) {
     if (m.index > last) {
       nodes.push(<Fragment key={`t${i}`}>{text.slice(last, m.index)}</Fragment>);
     }
@@ -125,9 +131,9 @@ function renderInline(text: string): ReactNode[] {
     if (m[1]) {
       nodes.push(<code key={`c${i}`}>{tok.slice(1, -1)}</code>);
     } else if (m[2]) {
-      nodes.push(<strong key={`b${i}`}>{tok.slice(2, -2)}</strong>);
+      nodes.push(<strong key={`b${i}`}>{renderInline(tok.slice(2, -2))}</strong>);
     } else if (m[3]) {
-      nodes.push(<em key={`e${i}`}>{tok.slice(1, -1)}</em>);
+      nodes.push(<em key={`e${i}`}>{renderInline(tok.slice(1, -1))}</em>);
     } else if (m[4]) {
       const lm = tok.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
       if (lm) {
@@ -462,25 +468,32 @@ function renderSegment(raw: string, ctxSeed: number): ReactNode[] {
 }
 
 export function MessageBubble({ message }: MessageBubbleProps) {
+  const reduced = useReducedMotion();
+
   if (message.role === "user") {
     return (
-      <div className="msg user">
+      <motion.div
+        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: reduced ? 0.08 : 0.28, ease: EASE_CINEMATIC }}
+        className="msg user"
+      >
         <div className="msg-body">
           <div className="msg-meta">
             <span>{formatClock(message.timestamp)}</span>
-            <span>you</span>
+            <span>You</span>
           </div>
           <div className="msg-text">{message.content}</div>
           <div className="msg-actions">
             <CopyButton text={message.content} />
           </div>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
   const [animate] = useState(() => {
-    if (prefersReducedMotion()) return false;
+    if (reduced || shouldSkipStreamReveal()) return false;
     const age = Date.now() - new Date(message.timestamp).getTime();
     return Number.isFinite(age) && age >= 0 && age < FRESH_WINDOW_MS;
   });
@@ -504,7 +517,8 @@ export function MessageBubble({ message }: MessageBubbleProps) {
       completeRef.current = true;
       return;
     }
-    const step = Math.max(2, Math.round(totalLen / (REVEAL_MS / 16)));
+    const stepMs = 48;
+    const step = Math.max(4, Math.round(totalLen / (REVEAL_MS / stepMs)));
     let value = 0;
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
@@ -515,9 +529,9 @@ export function MessageBubble({ message }: MessageBubbleProps) {
         completeRef.current = true;
         return;
       }
-      timer = setTimeout(tick, 16);
+      timer = setTimeout(tick, stepMs);
     };
-    timer = setTimeout(tick, 70);
+    timer = setTimeout(tick, 60);
     return () => clearTimeout(timer);
   }, [animate, totalLen]);
 
@@ -589,7 +603,12 @@ export function MessageBubble({ message }: MessageBubbleProps) {
   }
 
   return (
-    <div className="msg">
+    <motion.div
+      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduced ? 0.08 : 0.3, ease: EASE_CINEMATIC }}
+      className="msg"
+    >
       <div className="msg-avatar">
         <Icon name="spark" size={16} />
       </div>
@@ -610,6 +629,6 @@ export function MessageBubble({ message }: MessageBubbleProps) {
           <CopyButton text={message.content} />
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

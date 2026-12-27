@@ -1,11 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CortexSearch } from "../components/cortex/CortexSearch";
-import { CortexCanvas } from "../components/cortex/CortexCanvas";
+import {
+  CortexCanvas,
+  type CortexCanvasControls,
+} from "../components/cortex/CortexCanvas";
+import { CortexToolbar } from "../components/cortex/CortexToolbar";
+import { CortexStatusBar } from "../components/cortex/CortexStatusBar";
 import { MemoryInspector } from "../components/cortex/MemoryInspector";
+import { DocumentInspector } from "../components/cortex/DocumentInspector";
 import { GraphFilters } from "../components/cortex/GraphFilters";
+import { GraphLegend } from "../components/cortex/GraphLegend";
 import { NeuralSpinner } from "../components/shared/NeuralSpinner";
-import { Icon } from "../components/shared/Icon";
+import { CinematicReveal } from "../components/shared/MotionPrimitives";
 import { api, normalizeRelationType } from "../api";
 import { useCortexBridge, normalizeCanonical } from "../hooks/useCortexBridge";
 import { useCortexMap } from "../hooks/useCortexMap";
@@ -20,6 +27,7 @@ import {
 import { daysSince } from "../utils/date";
 import type {
   ConceptType,
+  CortexDocumentNode,
   MemorySummary,
   RelationshipType,
   StrengthCategory,
@@ -55,6 +63,7 @@ interface CortexRelatedDocumentLike {
   documentId?: string;
   filename?: string;
   sharedConcepts?: number;
+  correlation?: number;
 }
 
 interface CortexDocumentNodeLike {
@@ -102,17 +111,6 @@ interface CortexMapLike {
   bucketDocumentMap?: Record<string, string | null>;
 }
 
-interface HeroParticleConfig {
-  left: string;
-  bottom: string;
-  dur: string;
-  delay: string;
-  drift: string;
-  size: string;
-  color: string;
-  glow: string;
-}
-
 const EMPTY_DOCUMENTS: CortexDocumentNodeLike[] = [];
 const EMPTY_CONCEPTS: CortexConceptLike[] = [];
 const EMPTY_RELATIONSHIPS: CortexRelationshipLike[] = [];
@@ -120,21 +118,14 @@ const EMPTY_GRAPH_NODES: CortexGraphNode[] = [];
 const EMPTY_DEGREE: Record<string, number> = {};
 const EMPTY_BUCKET_DOCUMENT_MAP: Record<string, string | null> = {};
 
-const HERO_PARTICLES: HeroParticleConfig[] = [
-  { left: "22%", bottom: "32%", dur: "7.2s", delay: "0s", drift: "16px", size: "3px", color: "rgba(255,177,92,0.8)", glow: "rgba(255,138,61,0.45)" },
-  { left: "38%", bottom: "26%", dur: "9.5s", delay: "1.3s", drift: "-20px", size: "2.5px", color: "rgba(196,239,235,0.7)", glow: "rgba(143,216,210,0.38)" },
-  { left: "55%", bottom: "36%", dur: "6.8s", delay: "2.6s", drift: "22px", size: "3.4px", color: "rgba(255,225,168,0.72)", glow: "rgba(255,177,92,0.4)" },
-  { left: "70%", bottom: "30%", dur: "8.4s", delay: "0.7s", drift: "-14px", size: "2px", color: "rgba(255,138,61,0.68)", glow: "rgba(255,138,61,0.35)" },
-  { left: "44%", bottom: "44%", dur: "10.8s", delay: "3.5s", drift: "10px", size: "2.8px", color: "rgba(143,216,210,0.6)", glow: "rgba(143,216,210,0.32)" },
-  { left: "30%", bottom: "40%", dur: "7.6s", delay: "1.9s", drift: "-18px", size: "3.2px", color: "rgba(255,177,92,0.72)", glow: "rgba(255,138,61,0.42)" },
-  { left: "62%", bottom: "48%", dur: "11.4s", delay: "4.1s", drift: "14px", size: "2.2px", color: "rgba(196,239,235,0.55)", glow: "rgba(143,216,210,0.28)" },
-  { left: "48%", bottom: "22%", dur: "8.8s", delay: "2.3s", drift: "-24px", size: "2.6px", color: "rgba(255,225,168,0.6)", glow: "rgba(255,177,92,0.35)" },
-];
+// Survives React 18 <StrictMode> simulated unmount -> remount without wiping incoming CommandBar jumps
+let pendingBridgeResetTimer: number | null = null;
 
 function toTimestamp(value: string | number): number {
   const parsed = typeof value === "number" ? value : new Date(value).getTime();
   return Number.isFinite(parsed) ? parsed : Date.now();
 }
+
 function formatDomainLabel(domain: string): string {
   return (
     domain
@@ -143,6 +134,39 @@ function formatDomainLabel(domain: string): string {
       .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
       .join(" ") || "General"
   );
+}
+
+function toInspectorDocument(doc: CortexDocumentNodeLike): CortexDocumentNode {
+  const related = (doc.relatedDocuments ?? [])
+    .filter((entry): entry is CortexRelatedDocumentLike & { documentId: string; filename: string } =>
+      Boolean(entry.documentId && entry.filename)
+    )
+    .map((entry) => ({
+      documentId: entry.documentId,
+      filename: entry.filename,
+      sharedConcepts: entry.sharedConcepts ?? 0,
+      correlation: entry.correlation,
+    }));
+
+  const topConcepts = (doc.topConcepts ?? [])
+    .filter((entry): entry is { bucketId: string; canonical: string } =>
+      Boolean(entry.bucketId && entry.canonical)
+    );
+
+  return {
+    documentId: doc.documentId,
+    filename: doc.filename,
+    fileType: doc.fileType ?? "txt",
+    uploadedAt: doc.uploadedAt,
+    conceptCount: doc.conceptCount ?? 0,
+    averageStrength: doc.averageStrength ?? 0,
+    criticalCount: doc.criticalCount ?? 0,
+    connectedConceptCount: doc.connectedConceptCount ?? 0,
+    isolatedConceptCount: doc.isolatedConceptCount ?? 0,
+    relatedDocuments: related,
+    topConcepts,
+    solo: doc.solo ?? related.length === 0,
+  };
 }
 
 function createCortexNode(input: {
@@ -249,6 +273,10 @@ export function CortexPage() {
   const [searching, setSearching] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [inspectedDocumentId, setInspectedDocumentId] = useState<string | null>(
+    () => (viewMode === "document" && selectedDocumentId && !selectedId ? selectedDocumentId : null)
+  );
   const [activeTypes, setActiveTypes] = useState<ConceptType[]>([]);
   const [linkFilter, setLinkFilter] = useState<CortexLinkFilter>("all");
   const [layout, setLayout] = useState<LayoutMode>(
@@ -259,6 +287,7 @@ export function CortexPage() {
   const [fitSignal, setFitSignal] = useState(0);
   const [statusIdle, setStatusIdle] = useState(true);
   const statusTimerRef = useRef<number | null>(null);
+  const controlsRef = useRef<CortexCanvasControls | null>(null);
   const debouncedSearch = useDebounce(searchQuery, 260);
 
   useEffect(() => {
@@ -277,28 +306,12 @@ export function CortexPage() {
   const documentDomainById = useMemo(() => {
     const m = new Map<string, string>();
     for (const d of documents) {
-      m.set(d.documentId, String((d as any).domain ?? "general") || "general");
+      m.set(d.documentId, String((d as { domain?: string }).domain ?? "general") || "general");
     }
     return m;
   }, [documents]);
   const core = data?.core ?? null;
   const isEmpty = !map.loading && !map.error && documents.length === 0 && concepts.length === 0;
-
-  useEffect(() => {
-    const visualViewport = window.visualViewport;
-    if (!visualViewport) return;
-    const root = document.documentElement;
-    const apply = () => {
-      const keyboard = Math.max(0, window.innerHeight - visualViewport.height - visualViewport.offsetTop);
-      root.style.setProperty("--kb", `${Math.round(keyboard)}px`);
-    };
-    apply();
-    visualViewport.addEventListener("resize", apply);
-    return () => {
-      visualViewport.removeEventListener("resize", apply);
-      root.style.removeProperty("--kb");
-    };
-  }, []);
 
   useEffect(() => {
     const onActivity = () => {
@@ -318,7 +331,7 @@ export function CortexPage() {
 
   useEffect(() => {
     setFitSignal((current) => current + 1);
-  }, [viewMode, selectedDocumentId, searchOpen, filtersOpen, coreExpanded, selectedDomain]);
+  }, [viewMode, selectedDocumentId, searchOpen, filtersOpen, legendOpen, coreExpanded, selectedDomain]);
 
   useEffect(() => {
     const term = debouncedSearch.trim();
@@ -349,25 +362,66 @@ export function CortexPage() {
     };
   }, [debouncedSearch, clearHighlight, highlight]);
 
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false);
+    setSearchQuery("");
+    setSearchResults([]);
+    clearHighlight();
+  }, [clearHighlight]);
+
+  const openSearch = useCallback(() => {
+    setFiltersOpen(false);
+    setLegendOpen(false);
+    setInspectedDocumentId(null);
+    select(null);
+    focus(null);
+    setSearchOpen(true);
+  }, [select, focus]);
+
+  // Global keyboard shortcuts on /cortex: Cmd/Ctrl+K and / toggle CortexSearch, Escape closes overlays
   useEffect(() => {
-    if (!searchOpen && !filtersOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (searchOpen) {
-        setSearchOpen(false);
-        setSearchQuery("");
-        setSearchResults([]);
-        clearHighlight();
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable;
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (searchOpen) closeSearch();
+        else openSearch();
+        return;
       }
-      if (filtersOpen) setFiltersOpen(false);
+
+      if (event.key === "/" && !typing && !searchOpen) {
+        event.preventDefault();
+        openSearch();
+        return;
+      }
+
+      if (event.key === "Escape") {
+        if (searchOpen) closeSearch();
+        if (filtersOpen) setFiltersOpen(false);
+        if (legendOpen) setLegendOpen(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [searchOpen, filtersOpen, clearHighlight]);
+  }, [searchOpen, filtersOpen, legendOpen, openSearch, closeSearch]);
 
+  // Reset bridge state only when truly navigating away from /cortex
   useEffect(() => {
+    if (pendingBridgeResetTimer !== null) {
+      window.clearTimeout(pendingBridgeResetTimer);
+      pendingBridgeResetTimer = null;
+    }
     return () => {
-      reset();
+      pendingBridgeResetTimer = window.setTimeout(() => {
+        pendingBridgeResetTimer = null;
+        reset();
+      }, 0);
     };
   }, [reset]);
 
@@ -389,6 +443,12 @@ export function CortexPage() {
     [documents, selectedDocumentId]
   );
 
+  const inspectedDocument = useMemo(() => {
+    if (!inspectedDocumentId) return null;
+    const found = documents.find((doc) => doc.documentId === inspectedDocumentId);
+    return found ? toInspectorDocument(found) : null;
+  }, [documents, inspectedDocumentId]);
+
   const inDocumentView = viewMode === "document" && activeDocument !== null;
   const inDomainView = selectedDomain !== null && !inDocumentView;
   const inCoreExpanded = coreExpanded && !inDocumentView && !inDomainView;
@@ -397,10 +457,9 @@ export function CortexPage() {
   const coreNodes = useMemo<CortexGraphNode[]>(() => {
     const nodes: CortexGraphNode[] = [];
 
-    // ---- one big orbit hub per domain ----
     const docsByDomain = new Map<string, CortexDocumentNodeLike[]>();
     for (const document of documents) {
-      const domain = String((document as any).domain ?? "general") || "general";
+      const domain = String((document as { domain?: string }).domain ?? "general") || "general";
       const list = docsByDomain.get(domain) ?? [];
       list.push(document);
       docsByDomain.set(domain, list);
@@ -432,7 +491,6 @@ export function CortexPage() {
       );
     }
 
-    // ---- document cards (unchanged) ----
     for (const document of documents) {
       const conceptCount = document.conceptCount ?? 0;
       const averageDocumentStrength = document.averageStrength ?? 0;
@@ -450,7 +508,7 @@ export function CortexPage() {
           daysSinceAccess: daysSince(new Date(uploadedAt)),
           createdAt: uploadedAt,
           kind: "document",
-          domain: (document as any).domain ?? null,
+          domain: (document as { domain?: string }).domain ?? null,
           documentId: document.documentId,
           conceptCount,
           connectedConceptCount: document.connectedConceptCount ?? 0,
@@ -466,7 +524,7 @@ export function CortexPage() {
   const coreEdges = useMemo<GraphEdge[]>(
     () =>
       documents.map((document) => {
-        const domain = String((document as any).domain ?? "general") || "general";
+        const domain = String((document as { domain?: string }).domain ?? "general") || "general";
         return createCortexEdge({
           id: `domain-doc-${document.documentId}`,
           source: `domain:${domain}`,
@@ -534,6 +592,7 @@ export function CortexPage() {
       return (documentDomainById.get(concept.documentId) ?? "general") === selectedDomain;
     });
   }, [selectedDomain, concepts, documentDomainById]);
+
   const scopedConcepts = inDocumentView
     ? documentConcepts
     : inDomainView
@@ -597,7 +656,6 @@ export function CortexPage() {
           const targetDomain = targetDocument
             ? documentDomainById.get(targetDocument) ?? "general"
             : "general";
-          // hide cross-domain noise; keep only very strong cross-domain links
           if (sourceDomain !== targetDomain && !showBridges) {
             return false;
           }
@@ -634,10 +692,12 @@ export function CortexPage() {
       return true;
     });
   }, [selectedDomain, coreNodes, documentDomainById]);
+
   const domainCoreEdges = useMemo<GraphEdge[]>(() => {
     if (!selectedDomain) return coreEdges;
     return coreEdges.filter((edge) => edge.source === `domain:${selectedDomain}`);
   }, [selectedDomain, coreEdges]);
+
   const currentNodes = inDocumentView
     ? conceptNodes
     : inDomainView
@@ -647,6 +707,7 @@ export function CortexPage() {
         : documents.length > 0
           ? coreNodes
           : fallbackNodes;
+
   const currentEdges = inDocumentView
     ? conceptEdges
     : inDomainView
@@ -656,6 +717,7 @@ export function CortexPage() {
         : documents.length > 0
           ? coreEdges
           : fallbackEdges;
+
   const sceneMode: CortexSceneMode = inDocumentView
     ? "document"
     : inCoreExpanded || inDomainView
@@ -664,8 +726,8 @@ export function CortexPage() {
         ? "core"
         : "graph";
 
-  const inspectorOpen = selectedId !== null;
-  const sheetOpen = searchOpen || filtersOpen || inspectorOpen;
+  const inspectorOpen = selectedId !== null || inspectedDocument !== null;
+  const sheetOpen = searchOpen || filtersOpen || legendOpen || inspectorOpen;
 
   const conceptTypeCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -689,29 +751,17 @@ export function CortexPage() {
     );
   };
 
-  const closeSearch = () => {
-    setSearchOpen(false);
-    setSearchQuery("");
-    setSearchResults([]);
-    clearHighlight();
-  };
-
-  const openSearch = () => {
-    setFiltersOpen(false);
-    select(null);
-    focus(null);
-    setSearchOpen(true);
-  };
-
   const commitSearch = (bucketId: string) => {
     const documentId = bucketDocumentMap[bucketId] ?? null;
     if (documentId) openDocument(documentId);
+    setInspectedDocumentId(null);
     select(bucketId);
     highlight([bucketId]);
     pulse([bucketId]);
     focus(bucketId);
     setSearchOpen(false);
     setFiltersOpen(false);
+    setLegendOpen(false);
     setSearchQuery("");
     setSearchResults([]);
     setFitSignal((current) => current + 1);
@@ -719,10 +769,12 @@ export function CortexPage() {
 
   const handleCoreClick = () => {
     clearHighlight();
+    setInspectedDocumentId(null);
     select(null);
     focus(null);
     expandCore();
   };
+
   const handleDomainClick = (node: GraphNode) => {
     const cortexNode = node as CortexGraphNode;
     const domain =
@@ -730,6 +782,7 @@ export function CortexPage() {
       (node.id.startsWith("domain:") ? node.id.slice(7) : null);
     if (!domain) return;
     clearHighlight();
+    setInspectedDocumentId(null);
     select(null);
     focus(null);
     collapseCore();
@@ -739,22 +792,34 @@ export function CortexPage() {
   const handleDocumentClick = (node: GraphNode) => {
     const cortexNode = node as CortexGraphNode;
     const documentId = cortexNode.documentId ?? (node.id.startsWith("doc:") ? node.id.slice(4) : null);
-    if (documentId) openDocument(documentId);
+    if (!documentId) return;
+    select(null);
+    setInspectedDocumentId(documentId);
+  };
+
+  const handleDocumentOpen = (node: GraphNode) => {
+    const cortexNode = node as CortexGraphNode;
+    const documentId = cortexNode.documentId ?? (node.id.startsWith("doc:") ? node.id.slice(4) : null);
+    if (!documentId) return;
+    setInspectedDocumentId(null);
+    openDocument(documentId);
   };
 
   const handleConceptClick = (node: GraphNode) => {
-    console.log("TAPPED:", node.id, node.label);
     clearHighlight();
+    setInspectedDocumentId(null);
     select(node.id);
   };
 
   const handleBackgroundClick = () => {
     clearHighlight();
+    setInspectedDocumentId(null);
     select(null);
     focus(null);
   };
 
   const handleBack = () => {
+    setInspectedDocumentId(null);
     if (inDocumentView) {
       closeDocument();
       return;
@@ -767,16 +832,15 @@ export function CortexPage() {
       setSelectedDomain(null);
     }
   };
-  const statusLabel = inDomainView
+
+  const customStatusLabel = inDomainView
     ? `${formatDomainLabel(selectedDomain ?? "")} island · ${scopedConcepts.length} memories · ${conceptEdges.length} links`
     : inCoreExpanded
       ? `${concepts.length} memories in view · ${relationships.length} links`
-      : activeDocument
-        ? `${activeDocument.conceptCount ?? 0} memories · ${activeDocument.connectedConceptCount ?? 0} linked · ${activeDocument.isolatedConceptCount ?? 0} islands`
-        : `${core?.documentCount ?? 0} files · ${core?.totalMemories ?? 0} memories · avg ${Math.round((core?.averageStrength ?? 0) * 100)}%`;
+      : undefined;
 
   return (
-    <div className="cortex-root relative h-full overflow-hidden">
+    <div className="cortex-root relative h-full overflow-hidden bg-[#ECE4D6] dark:bg-[#020D24]">
       <CortexCanvas
         nodes={currentNodes as GraphNode[]}
         edges={currentEdges}
@@ -791,101 +855,114 @@ export function CortexPage() {
         fitSignal={fitSignal}
         drawerOpen={inspectorOpen}
         sheetOpen={sheetOpen}
+        onControlsReady={(controls) => {
+          controlsRef.current = controls;
+        }}
         onCoreClick={handleCoreClick}
         onDomainClick={handleDomainClick}
         onDocumentClick={handleDocumentClick}
-        onDocumentOpen={handleDocumentClick}
+        onDocumentOpen={handleDocumentOpen}
         onConceptClick={handleConceptClick}
         onBackgroundClick={handleBackgroundClick}
       />
 
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-[66] flex items-center justify-between gap-2 md:inset-x-5 md:top-4">
-        {inDeepView ? (
-          <button
-            className="pointer-events-auto grid h-10 w-10 place-items-center rounded-xl border border-line-strong bg-coal/70 text-bone shadow-lift backdrop-blur-xl transition-all hover:border-ember/40 hover:text-ember-hi"
-            onClick={handleBack}
-            aria-label="Back to core"
-          >
-            <span className="text-[15px]">←</span>
-          </button>
-        ) : (
-          <span />
-        )}
-        <div className="pointer-events-auto flex items-center gap-2">
-          {showFilterButton && (
-            <button
-              className="relative grid h-10 w-10 place-items-center rounded-xl border border-line-strong bg-coal/70 text-stone shadow-lift backdrop-blur-xl transition-all hover:border-ember/40 hover:text-bone"
-              onClick={() => setFiltersOpen(true)}
-              aria-label="Open filters"
-            >
-              <Icon name="settings" size={17} />
-              {activeFilterCount > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ember px-1 font-mono text-[8px] font-semibold text-[#2A1708]">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
-          )}
-          <button
-            className="grid h-10 w-10 place-items-center rounded-xl border border-line-strong bg-coal/70 text-stone shadow-lift backdrop-blur-xl transition-all hover:border-ember/40 hover:text-bone"
-            onClick={openSearch}
-            aria-label="Search memories"
-          >
-            <Icon name="search" size={17} />
-          </button>
-        </div>
-      </div>
+      {!isEmpty && (
+        <CortexToolbar
+          canGoBack={inDeepView}
+          backLabel="Core"
+          onBack={handleBack}
+          layout={layout}
+          onLayoutChange={setLayout}
+          onSearch={openSearch}
+          onFilters={() => {
+            setLegendOpen(false);
+            setFiltersOpen((current) => !current);
+          }}
+          onLegend={() => {
+            setFiltersOpen(false);
+            setLegendOpen((current) => !current);
+          }}
+          onFit={() => controlsRef.current?.fit()}
+          onZoomIn={() => controlsRef.current?.zoomIn()}
+          onZoomOut={() => controlsRef.current?.zoomOut()}
+          searchActive={searchOpen}
+          filtersActive={filtersOpen}
+          legendActive={legendOpen}
+          activeFilterCount={activeFilterCount}
+          isInsideDocument={inDocumentView}
+          showFilterButton={showFilterButton}
+        />
+      )}
 
       {!isEmpty && (
-        <div
-          className={`pointer-events-none absolute bottom-[calc(18px_+_env(safe-area-inset-bottom))] left-1/2 z-hud hidden -translate-x-1/2 transition-all duration-500 md:block ${statusIdle ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`}
-        >
-          <div className="max-w-[760px] truncate rounded-full border border-line-strong bg-coal/80 px-4 py-2 font-mono text-[9px] uppercase tracking-[0.18em] text-stone shadow-lift backdrop-blur-xl">
-            {statusLabel}
-          </div>
-        </div>
+        <CortexStatusBar
+          totalMemories={core?.totalMemories ?? concepts.length}
+          averageStrength={core?.averageStrength ?? 0}
+          criticalCount={core?.criticalCount ?? 0}
+          documentCount={core?.documentCount ?? documents.length}
+          activeDocument={
+            activeDocument
+              ? {
+                  filename: activeDocument.filename,
+                  conceptCount: activeDocument.conceptCount ?? 0,
+                  connectedConceptCount: activeDocument.connectedConceptCount ?? 0,
+                  isolatedConceptCount: activeDocument.isolatedConceptCount ?? 0,
+                }
+              : null
+          }
+          customLabel={customStatusLabel}
+          idle={statusIdle}
+        />
       )}
 
       {map.loading && !map.data && (
-        <div className="absolute inset-0 z-drawer flex flex-col items-center justify-center gap-6 bg-void/70 backdrop-blur-sm">
-          <NeuralSpinner size={56} />
-          <p className="t-mono text-[10px] uppercase tracking-[0.32em] text-stone">Mapping your memory universe</p>
+        <div className="absolute inset-0 z-drawer flex flex-col items-center justify-center gap-5 bg-void/75 backdrop-blur-sm">
+          <NeuralSpinner size={52} />
+          <p className="font-mono text-[12px]  tracking-[0.01em] text-stone">
+            Mapping your memory universe
+          </p>
         </div>
       )}
 
       {map.error && (
         <div className="absolute inset-0 z-drawer flex items-center justify-center px-6">
-          <div className="max-w-md rounded-3xl border border-flare/30 bg-flare/10 p-6 text-center">
-            <p className="font-display text-xl text-bone">Cortex failed to load</p>
+          <div className="max-w-md rounded-3xl border border-flare/30 bg-coal p-6 text-center shadow-lift">
+            <p className="font-display text-xl font-semibold text-bone">
+              Cortex failed to load
+            </p>
             <p className="mt-2 text-sm text-stone">{map.error}</p>
-            <button className="btn btn-primary mt-5" onClick={() => void map.refetch()}>Retry</button>
+            <button
+              type="button"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-ember-deep/35 bg-ember px-4.5 text-[14px] font-semibold text-on-accent shadow-ember transition-colors duration-150 hover:bg-ember-hi mt-5"
+              onClick={() => void map.refetch()}
+            >
+              Retry
+            </button>
           </div>
         </div>
       )}
 
       {isEmpty && (
         <div className="absolute inset-0 z-drawer flex items-center justify-center overflow-hidden px-6 pb-[calc(88px_+_env(safe-area-inset-bottom))] lg:pb-0">
-          <div className="cortex-hero-orb" />
-          {HERO_PARTICLES.map((p, i) => (
-            <div
-              key={i}
-              className="hero-particle"
-              style={{ left: p.left, bottom: p.bottom, "--pd": p.dur, "--pdl": p.delay, "--px": p.drift, "--py": "-170px", "--ps": p.size, "--pc": p.color, "--pc-glow": p.glow } as React.CSSProperties}
-            />
-          ))}
-          <div className="relative z-10 max-w-lg text-center">
-            <p className="kicker justify-center fx-rise" style={{ "--rise-delay": "0.15s" } as React.CSSProperties}>Tabula rasa</p>
-            <h2 className="fx-rise font-display text-[clamp(28px,8.5vw,52px)] font-medium tracking-[-0.015em] text-bone" style={{ "--rise-delay": "0.38s" } as React.CSSProperties}>
-              Your mind is <em className="cortex-hero-em">empty.</em>
+          <CinematicReveal className="relative z-10 max-w-lg text-center">
+            <p className="font-mono text-[12px] font-medium  tracking-[0.01em] text-ember">
+              Tabula rasa
+            </p>
+            <h2 className="mt-3 font-display text-[clamp(30px,6vw,52px)] font-semibold leading-[1.06] tracking-[-0.028em] text-bone text-balance">
+              Your mind is <span className="text-ember">empty.</span>
             </h2>
-            <p className="mx-auto mt-5 max-w-sm text-[15px] font-light leading-relaxed text-stone fx-rise" style={{ "--rise-delay": "0.58s" } as React.CSSProperties}>
+            <p className="mx-auto mt-4 max-w-sm text-[15px] leading-relaxed text-stone">
               Upload a document and it becomes a living memory node. Every file connects to your core, and every concept inside it can grow relationships.
             </p>
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-3 fx-rise" style={{ "--rise-delay": "0.78s" } as React.CSSProperties}>
-              <Link to={ROUTES.archive} className="btn btn-primary cortex-cta-shimmer">Feed it a document</Link>
-              <Link to={ROUTES.dive} className="btn btn-ghost">Start a conversation</Link>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
+              <Link to={ROUTES.archive} className="btn-orbit btn-orbit--primary">
+                Feed it a document
+              </Link>
+              <Link to={ROUTES.dive} className="btn-orbit btn-orbit--ghost">
+                Start a conversation
+              </Link>
             </div>
-          </div>
+          </CinematicReveal>
         </div>
       )}
 
@@ -900,6 +977,7 @@ export function CortexPage() {
         onSelectMemory={commitSearch}
         onSelectDocument={(documentId) => {
           openDocument(documentId);
+          setInspectedDocumentId(documentId);
           closeSearch();
         }}
       />
@@ -918,12 +996,39 @@ export function CortexPage() {
         onLinkFilterChange={setLinkFilter}
         showBridges={showBridges}
         onToggleBridges={() => setShowBridges((value) => !value)}
-        showLayoutSwitcher={true}
+        showLayoutSwitcher={false}
         visibleCount={visibleConcepts.length}
         totalCount={scopedConcepts.length}
       />
 
-      <MemoryInspector bucketId={selectedId} onClose={() => select(null)} onReignited={(bucketId) => pulse([bucketId])} />
+      <GraphLegend
+        variant="overlay"
+        open={legendOpen}
+        onClose={() => setLegendOpen(false)}
+      />
+
+      <DocumentInspector
+        document={inspectedDocument}
+        onClose={() => setInspectedDocumentId(null)}
+        onOpenDocument={(documentId) => {
+          setInspectedDocumentId(null);
+          openDocument(documentId);
+        }}
+        onJumpToConcept={(bucketId) => {
+          setInspectedDocumentId(null);
+          select(bucketId);
+          focus(bucketId);
+        }}
+        onJumpToDocument={(documentId) => {
+          setInspectedDocumentId(documentId);
+        }}
+      />
+
+      <MemoryInspector
+        bucketId={selectedId}
+        onClose={() => select(null)}
+        onReignited={(bucketId) => pulse([bucketId])}
+      />
     </div>
   );
 }

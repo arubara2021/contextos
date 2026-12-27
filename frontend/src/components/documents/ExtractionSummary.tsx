@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { formatMs } from "../../utils/format";
 import type { IngestionJobResult } from "../../types";
 
@@ -18,30 +17,29 @@ export function ExtractionSummary({ result }: ExtractionSummaryProps) {
   ];
 
   return (
-    <div className="fx-rise mt-2 rounded-xl border border-moss/30 bg-moss/5 p-4">
-      <p className="t-mono mb-3 text-[9px] uppercase tracking-[0.24em] text-moss">
+    <div className="mt-3 rounded-xl border border-moss/30 bg-moss/10 p-4">
+      <p className="mb-3 font-mono text-[12px] font-medium  tracking-[0.01em] text-moss">
         Extraction complete
       </p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {tiles.map((tile, index) => (
+        {tiles.map((tile) => (
           <div
             key={tile.label}
-            className="fx-rise rounded-lg border border-line bg-coal px-3 py-2.5"
-            style={{ "--rise-delay": `${index * 0.06}s` } as CSSProperties}
+            className="rounded-xl border border-line bg-coal px-3 py-2.5"
           >
-            <p className="font-display text-lg font-medium leading-none text-ember-hi">
+            <p className="font-display text-lg font-semibold leading-none text-ember tabular-nums">
               {tile.value}
             </p>
-            <p className="t-mono mt-1.5 text-[8px] uppercase tracking-[0.16em] text-stone/60">
+            <p className="mt-1.5 font-mono text-[12px]  tracking-[0.01em] text-faint">
               {tile.label}
             </p>
           </div>
         ))}
       </div>
       {result.errors.length > 0 && (
-        <div className="mt-3 flex flex-col gap-1">
+        <div className="mt-3 space-y-1">
           {result.errors.map((errorMessage, index) => (
-            <p key={index} className="text-[11.5px] font-light text-flare">
+            <p key={index} className="text-[12px] text-flare">
               {errorMessage}
             </p>
           ))}

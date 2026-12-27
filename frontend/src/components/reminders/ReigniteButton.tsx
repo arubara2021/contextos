@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Icon } from "../shared/Icon";
+import { cn } from "../../lib/utils";
 
 interface ReigniteButtonProps {
   onReignite: () => void | Promise<void>;
@@ -22,22 +23,29 @@ export function ReigniteButton({
     try {
       await onReignite();
     } finally {
-      window.setTimeout(() => setFiring(false), 900);
+      window.setTimeout(() => setFiring(false), 750);
     }
   };
 
   return (
     <button
-      className={`reignite-btn ${firing ? "firing" : ""} ${
-        size === "sm" ? "!rounded-[10px] !px-3.5 !py-2 !text-[12px]" : ""
-      }`}
-      style={{ flex: full ? 1 : "0 0 auto" }}
+      type="button"
+      className={cn(
+        "btn-orbit btn-orbit--primary",
+        size === "sm" && "btn-orbit--sm",
+        full && "flex-1"
+      )}
       onClick={() => void handleClick()}
       disabled={disabled || firing}
+      aria-busy={firing || undefined}
       title="Boost this memory back to full strength"
     >
-      <Icon name="refresh" size={size === "sm" ? 13 : 16} className={firing ? "fx-spin-slow" : ""} />
-      {firing ? "Reigniting…" : "Reignite"}
+      <Icon
+        name="refresh"
+        size={size === "sm" ? 13 : 15}
+        className={firing ? "motion-safe:animate-spin" : undefined}
+      />
+      <span>{firing ? "Reigniting…" : "Reignite"}</span>
     </button>
   );
 }

@@ -1,31 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { useDemo } from "../../hooks/useDemo";
+import { enterDevPreview } from "../../api";
 import { ROUTES } from "../../constants";
 import { Icon } from "../shared/Icon";
+import { Button } from "../shared/Button";
+import { HorizonSeam, MemoryAperture } from "./Schematics";
 
 const FEATURES = [
   {
-    icon: "upload" as const,
     title: "Upload once",
-    body: "PDF, DOCX, markdown, notes, and code are parsed and distilled a single time.",
+    body: "PDF, DOCX, markdown, notes and code are parsed and distilled a single time.",
   },
   {
-    icon: "dive" as const,
     title: "Chat with memory",
     body: "Relevant memories are injected before the answer forms, with a visible trace.",
   },
   {
-    icon: "cortex" as const,
     title: "Watch it wire",
-    body: "Concepts become nodes, definitions become edges, and strength becomes heat.",
+    body: "Concepts become nodes, definitions become edges, strength becomes temperature.",
   },
-];
-
-const LIMITS = [
-  { icon: "history" as const, label: "shared" },
-  { icon: "upload" as const, label: "public uploads" },
-  { icon: "dive" as const, label: "public chat" },
-  { icon: "cortex" as const, label: "shared graph" },
 ];
 
 export function DemoEntry() {
@@ -57,122 +50,108 @@ export function DemoEntry() {
   };
 
   const status = minting
-    ? "provisioning isolated memory space"
+    ? "Provisioning workspace"
     : launched
-      ? "handing you the keys"
-      : "ready to ignite";
+      ? "Entering Cortex"
+      : "Shared public sandbox";
 
   return (
-    <section className="section" id="demo">
-      <div className="section-head">
-        <p className="sec-kicker">Live sandbox</p>
-        <h2 className="sec-title">
-          Try it now. <em>No signup.</em>
-        </h2>
-        <p className="sec-sub">
-          Upload a paper, chat with it, and watch the graph build in real time.
-          A shared public memory space. Upload, chat, and see what everyone builds together.
-        </p>
-      </div>
+    <section id="demo" className="lp-horizon-band">
+      <HorizonSeam fill="#020d24" className="lp-horizon-top" />
 
-      <div className="demo-shell fx-rise">
-        <span className="demo-aura" aria-hidden="true" />
-        <span className="demo-grid" aria-hidden="true" />
-
-        <div className="demo-inner">
-          <div className="demo-left">
-            <span className="demo-badge">
-              <span className="demo-badge-dot fx-pulse-soft" />
-              live environment
-            </span>
-
-            <h3 className="demo-title">
-              Ignite a disposable <em>second brain.</em>
-            </h3>
-
-            <p className="demo-sub">
-              This is a real ContextOS environment, not a mock. It extracts,
-              embeds, retrieves, and decays exactly like the production system,
-              then evaporates without leaving a trace.
+      <div className="lp-horizon-inner">
+        <div className="lp-wrap lp-sandbox">
+          <div className="lp-sandbox-copy">
+            <h2 className="lp-h2 lp-h2--inv">
+              Try a real second brain. No signup required.
+            </h2>
+            <p className="lp-sandbox-lede">
+              A live, disposable ContextOS workspace—not a static mock. Upload a
+              paper, query it, and watch concepts wire and decay in real time before
+              the space expires automatically.
             </p>
 
-            <div className="demo-features">
+            <ul className="lp-sandbox-list">
               {FEATURES.map((feature) => (
-                <article key={feature.title} className="demo-feature">
-                  <span className="demo-feature-icon">
-                    <Icon name={feature.icon} size={18} />
-                  </span>
-                  <div>
-                    <h4>{feature.title}</h4>
-                    <p>{feature.body}</p>
-                  </div>
-                </article>
+                <li key={feature.title}>
+                  <strong>{feature.title}</strong>
+                  <span>{feature.body}</span>
+                </li>
               ))}
-            </div>
-
-            <div className="demo-limits">
-              {LIMITS.map((limit) => (
-                <span key={limit.label} className="demo-chip">
-                  <Icon name={limit.icon} size={13} />
-                  {limit.label}
-                </span>
-              ))}
-            </div>
+            </ul>
           </div>
 
-          <div className="demo-console">
-            <div className="demo-orbit" aria-hidden="true">
-              <span className="demo-orbit-core" />
-              <span className="demo-orbit-ring r1">
-                <span className="demo-satellite" />
-              </span>
-              <span className="demo-orbit-ring r2">
-                <span className="demo-satellite" />
-              </span>
-              <span className="demo-orbit-ring r3">
-                <span className="demo-satellite" />
-              </span>
-            </div>
-
-            <div className="demo-console-body">
-              <p className="demo-status" aria-live="polite">
+          <div className="lp-sandbox-action">
+            <div className="lp-sandbox-head">
+              <span className="lp-sandbox-status">
+                <span className="lp-sandbox-dot" aria-hidden="true" />
                 {status}
-              </p>
-
-              <button
-                className="demo-button"
-                onClick={() => void handleLaunch()}
-                disabled={minting || launched}
-              >
-                {minting ? (
-                  <>
-                    <span className="h-2 w-2 animate-ping rounded-full bg-current" />
-                    Igniting sandbox…
-                  </>
-                ) : launched ? (
-                  <>
-                    <Icon name="check" size={16} />
-                    Entering…
-                  </>
-                ) : (
-                  <>
-                    <Icon name="spark" size={16} />
-                    Launch live sandbox
-                  </>
-                )}
-              </button>
-
-              {error && <p className="demo-error">{error}</p>}
-
-              {launched && !error && (
-                <p className="demo-success">Sandbox ignited. Entering Cortex…</p>
-              )}
-
-              <p className="demo-note">
-                Shared public demo. Everyone sees the same memories, documents, and graph.
-              </p>
+              </span>
+              <span className="lp-sandbox-exp">Auto-expires</span>
             </div>
+
+            <MemoryAperture />
+
+            <div className="lp-sandbox-buttons">
+              <Button
+                type="button"
+                variant="primary"
+                block
+                loading={minting}
+                disabled={launched}
+                icon={
+                  !minting && !launched ? (
+                    <Icon name="spark" size={15} />
+                  ) : launched ? (
+                    <Icon name="check" size={15} />
+                  ) : undefined
+                }
+                onClick={() => void handleLaunch()}
+                className="lp-sandbox-primary"
+              >
+                {minting
+                  ? "Igniting sandbox…"
+                  : launched
+                    ? "Entering…"
+                    : "Launch live sandbox"}
+              </Button>
+
+              {import.meta.env.DEV && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    enterDevPreview();
+                    window.location.replace(ROUTES.cortex);
+                  }}
+                  className="lp-sandbox-secondary"
+                >
+                  <Icon name="graph" size={14} />
+                  Explore local preview
+                </button>
+              )}
+            </div>
+
+            {error && (
+              <p role="alert" className="lp-sandbox-msg is-error">
+                {error}
+              </p>
+            )}
+            {launched && !error && (
+              <p className="lp-sandbox-msg is-ok">Sandbox ignited. Entering Cortex…</p>
+            )}
           </div>
+        </div>
+
+        {/* Seamless closing invitation on the same deep felt horizon */}
+        <div className="lp-wrap lp-closing-open">
+          <div className="lp-closing-rule" aria-hidden="true" />
+          <h2 className="lp-closing-title">
+            Give your AI a memory that ages honestly.
+          </h2>
+          <p className="lp-closing-copy">
+            Inspect every memory trace openly and stop feeding the same documents
+            back into every prompt.
+          </p>
         </div>
       </div>
     </section>

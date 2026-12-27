@@ -1,62 +1,26 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { Icon, type IconName } from "../components/shared/Icon";
-import { MessageBubble } from "../components/dive/MessageBubble";
-import { MindReaching } from "../components/dive/MindReaching";
-import { MemoryTrace } from "../components/dive/MemoryTrace";
-import { ContextStrip } from "../components/dive/ContextStrip";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { DiveRoom } from "../components/dive/DiveRoom";
+import { DiveTopBar } from "../components/dive/DiveTopBar";
 import { SessionList } from "../components/dive/SessionList";
-import { MessageInput } from "../components/dive/MessageInput";
-import { ModelSelector } from "../components/dive/ModelSelector";
+import { DiveStream } from "../components/dive/DiveStream";
+import { DiveEmptyState } from "../components/dive/DiveEmptyState";
+import { DiveComposer } from "../components/dive/DiveComposer";
+import { ContextStrip } from "../components/dive/ContextStrip";
 import { useAuthContext } from "../auth/AuthProvider";
 import { useChat } from "../hooks/useChat";
 import { useSessions } from "../hooks/useSessions";
 import { useSettings } from "../hooks/useSettings";
 import { useCortexBridge } from "../hooks/useCortexBridge";
-import { api } from "../api";
+import { useIsDesktop } from "../hooks/useMediaQuery";
+import {
+  DEV_PREVIEW_EVENT,
+  api,
+  exitDevPreview,
+  isDevPreviewActive,
+} from "../api";
 import { FORGETTING_BUDGET_MAX, ROUTES } from "../constants";
-import { formatMs } from "../utils/format";
 import type { KnowledgeBaseState } from "../types";
-
-interface Suggestion {
-  kicker: string;
-  icon: IconName;
-  text: string;
-}
-
-const SUGGESTIONS: Suggestion[] = [
-  { kicker: "recall", icon: "history", text: "What have I learned about this project?" },
-  { kicker: "synthesize", icon: "layers", text: "Summarize my recent documents" },
-  { kicker: "decay", icon: "spark", text: "What's fading from my memory?" },
-  { kicker: "connect", icon: "cortex", text: "Connect the dots between my notes" },
-];
-
-const EMPTY_ARCHIVE_SUGGESTIONS: Suggestion[] = [
-  { kicker: "orient", icon: "spark", text: "What can you do?" },
-  { kicker: "learn", icon: "layers", text: "How does memory decay work?" },
-];
-
-const DESKTOP_QUERY = "(min-width: 1024px)";
-
-function useIsDesktop(): boolean {
-  const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window !== "undefined" ? window.matchMedia(DESKTOP_QUERY).matches : true
-  );
-  useEffect(() => {
-    const media = window.matchMedia(DESKTOP_QUERY);
-    const onChange = () => setIsDesktop(media.matches);
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
-  return isDesktop;
-}
 
 function makeTitle(text: string): string {
   const cleaned = text.replace(/\s+/g, " ").trim();
@@ -66,115 +30,10 @@ function makeTitle(text: string): string {
   return `${lastSpace > 20 ? truncated.substring(0, lastSpace) : truncated}...`;
 }
 
-function greetingForHour(): string {
-  const hour = new Date().getHours();
-  if (hour < 5) return "Still up";
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
 function firstName(displayName?: string): string | null {
   if (!displayName) return null;
   const first = displayName.trim().split(/\s+/)[0];
   return first.length > 0 ? first : null;
-}
-
-function AmbientField() {
-  const dust = useMemo(
-    () =>
-      Array.from({ length: 10 }, () => ({
-        left: `${Math.random() * 100}%`,
-        top: `${30 + Math.random() * 70}%`,
-        duration: `${10 + Math.random() * 14}s`,
-        delay: `${-Math.random() * 12}s`,
-        driftX: `${Math.round(Math.random() * 70 - 35)}px`,
-        scale: 0.5 + Math.random() * 0.8,
-      })),
-    []
-  );
-  return (
-    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
-      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
-        <path d="M-50 620 C 250 520, 420 700, 700 580 S 1100 480, 1260 560" stroke="rgba(255, 138, 61, 0.10)" strokeWidth="1.4" fill="none" />
-        <path className="fx-dash" d="M-40 200 C 260 300, 520 140, 820 240 S 1150 320, 1250 240" stroke="rgba(143, 216, 210, 0.10)" strokeWidth="1.2" fill="none" strokeDasharray="6 10" />
-        <path d="M180 -40 C 240 220, 120 420, 260 700" stroke="rgba(236, 229, 218, 0.05)" strokeWidth="1.2" fill="none" />
-        <path className="fx-dash" d="M-30 430 C 300 380, 620 480, 900 400 S 1180 350, 1240 390" stroke="rgba(255, 138, 61, 0.06)" strokeWidth="1.1" fill="none" strokeDasharray="4 12" />
-        <circle className="fx-breathe" cx="700" cy="580" r="3" fill="rgba(255, 177, 92, 0.5)" />
-        <circle className="fx-breathe" cx="820" cy="240" r="2.4" fill="rgba(143, 216, 210, 0.45)" style={{ animationDelay: "1.2s" }} />
-        <circle className="fx-breathe" cx="260" cy="700" r="2" fill="rgba(236, 229, 218, 0.3)" style={{ animationDelay: "2.1s" }} />
-        <circle className="fx-breathe" cx="900" cy="400" r="2.2" fill="rgba(255, 138, 61, 0.4)" style={{ animationDelay: "3s" }} />
-      </svg>
-      {dust.map((spec, i) => (
-        <span
-          key={i}
-          className="dust"
-          style={
-            {
-              left: spec.left,
-              top: spec.top,
-              transform: `scale(${spec.scale})`,
-              "--drift-dur": spec.duration,
-              "--drift-delay": spec.delay,
-              "--drift-x": spec.driftX,
-            } as CSSProperties
-          }
-        />
-      ))}
-    </div>
-  );
-}
-
-function SuggestionCard({
-  suggestion,
-  index,
-  onPick,
-}: {
-  suggestion: Suggestion;
-  index: number;
-  onPick: (text: string) => void;
-}) {
-  return (
-    <button
-      onClick={() => onPick(suggestion.text)}
-      className="dive-suggest fx-rise"
-      style={{ "--rise-delay": `${0.12 + index * 0.07}s` } as CSSProperties}
-    >
-      <span className="dive-suggest-icon">
-        <Icon name={suggestion.icon} size={16} />
-      </span>
-      <span className="dive-suggest-body">
-        <span className="dive-suggest-kicker">{suggestion.kicker}</span>
-        <span className="dive-suggest-text">{suggestion.text}</span>
-      </span>
-      <Icon name="chevron" size={13} className="dive-suggest-chev" />
-    </button>
-  );
-}
-
-function ArchiveCta({ kicker, label }: { kicker: string; label: string }) {
-  return (
-    <Link to={ROUTES.archive} className="dive-archive-cta">
-      <span className="dive-archive-icon">
-        <Icon name="upload" size={15} />
-      </span>
-      <span className="dive-archive-body">
-        <span className="dive-archive-kicker">{kicker}</span>
-        <span className="dive-archive-label">{label}</span>
-      </span>
-      <Icon name="chevron" size={13} className="dive-suggest-chev" />
-    </Link>
-  );
-}
-
-function ResumePill({ title, onPick }: { title: string; onPick: () => void }) {
-  return (
-    <button onClick={onPick} className="dive-resume">
-      <Icon name="history" size={13} className="dive-resume-icon" />
-      <span className="dive-resume-kicker">resume</span>
-      <span className="dive-resume-title">{title}</span>
-    </button>
-  );
 }
 
 export function DivePage() {
@@ -185,12 +44,23 @@ export function DivePage() {
   const { user } = useAuthContext();
   const { sessions, select, create, rename, remove, refetch } = useSessions();
   const { settings, loading: settingsLoading, error: settingsError } = useSettings();
+
   const [stripOpen, setStripOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(() =>
-    typeof window !== "undefined" ? window.matchMedia(DESKTOP_QUERY).matches : false
+    typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : false
   );
   const [modelId, setModelId] = useState<string | undefined>(undefined);
   const [kbState, setKbState] = useState<KnowledgeBaseState | null>(null);
+  const [devPreview, setDevPreview] = useState(() =>
+    import.meta.env.DEV ? isDevPreviewActive() : false
+  );
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const sync = () => setDevPreview(isDevPreviewActive());
+    window.addEventListener(DEV_PREVIEW_EVENT, sync);
+    return () => window.removeEventListener(DEV_PREVIEW_EVENT, sync);
+  }, []);
   const streamRef = useRef<HTMLDivElement>(null);
   const pendingTitleRef = useRef<string | null>(null);
 
@@ -245,59 +115,24 @@ export function DivePage() {
   }, []);
 
   useEffect(() => {
-    const viewport = window.visualViewport;
-    const root = document.documentElement;
-    const coarse = window.matchMedia("(pointer: coarse)");
-    const apply = () => {
-      if (viewport) {
-        root.style.setProperty("--vv-top", `${Math.round(viewport.offsetTop)}px`);
-        root.style.setProperty("--vv-h", `${Math.round(viewport.height)}px`);
-      }
-      const deltaOpen = viewport ? window.innerHeight - viewport.height > 160 : false;
-      const ratioOpen =
-        coarse.matches &&
-        window.screen.height > 0 &&
-        (viewport
-          ? viewport.height < window.screen.height * 0.72
-          : window.innerHeight < window.screen.height * 0.72);
-      root.classList.toggle("kb-open", deltaOpen || ratioOpen);
-    };
-    apply();
-    if (viewport) {
-      viewport.addEventListener("resize", apply);
-      viewport.addEventListener("scroll", apply);
-    }
-    window.addEventListener("resize", apply);
-    return () => {
-      if (viewport) {
-        viewport.removeEventListener("resize", apply);
-        viewport.removeEventListener("scroll", apply);
-      }
-      window.removeEventListener("resize", apply);
-      root.style.removeProperty("--vv-top");
-      root.style.removeProperty("--vv-h");
-      root.classList.remove("kb-open");
-    };
-  }, []);
-
-  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       const target = event.target as HTMLElement | null;
       if (
         target &&
         (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
-      )
+      ) {
         return;
+      }
       if (stripOpen) {
         setStripOpen(false);
         return;
       }
-      if (historyOpen) setHistoryOpen(false);
+      if (historyOpen && !isDesktop) setHistoryOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [stripOpen, historyOpen]);
+  }, [stripOpen, historyOpen, isDesktop]);
 
   useEffect(() => {
     const element = streamRef.current;
@@ -306,8 +141,15 @@ export function DivePage() {
       element.scrollTop = 0;
       return;
     }
-    element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
-  }, [messages, reaching, loadingHistory]);
+    const coarse =
+      typeof window !== "undefined" &&
+      window.matchMedia("(pointer: coarse)").matches;
+    if (coarse || !isDesktop) {
+      element.scrollTop = element.scrollHeight;
+    } else {
+      element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+    }
+  }, [messages, reaching, loadingHistory, isDesktop]);
 
   const handleSend = useCallback(
     (text: string) => {
@@ -349,10 +191,7 @@ export function DivePage() {
   };
 
   const activeSession = sessions.find((s) => s.sessionId === sessionId);
-  const lastMessage = messages[messages.length - 1];
-  const showTrace = !reaching && trace.length > 0 && lastMessage?.role === "assistant";
   const isEmpty = messages.length === 0 && !reaching && !loadingHistory;
-  const greet = greetingForHour();
   const name = firstName(user?.displayName);
   const resumeTarget = sessions.find((s) => s.sessionId !== sessionId && s.messageCount > 0);
   const kb = knowledgeBase ?? kbState;
@@ -362,16 +201,11 @@ export function DivePage() {
   const archiveDistilling = kb !== null && memoryCount === 0 && documentCount > 0;
 
   return (
-    <div className={`dive${historyOpen || stripOpen ? " dive--overlay" : ""}`}>
+    <div className="dive">
       <div className="dive-aura" aria-hidden="true" />
-      <AmbientField />
-      <div
-        className={`dive-shell ${historyOpen ? "is-open" : "is-closed"}`}
-        style={{ paddingLeft: isDesktop ? 72 : 0 }}
-      >
-        {!isDesktop && (
-          <div className={`dive-veil ${historyOpen ? "open" : ""}`} onClick={() => setHistoryOpen(false)} />
-        )}
+      <DiveRoom />
+
+      <div className="dive-shell">
         <SessionList
           inline={isDesktop}
           open={historyOpen}
@@ -383,184 +217,80 @@ export function DivePage() {
           onDelete={remove}
           onRename={rename}
         />
+
         <div className="dive-main">
-          <header className="dive-top">
-            <div className="dive-top-left">
-              <button
-                className={`dive-icon-btn ${historyOpen ? "is-active" : ""}`}
-                onClick={() => setHistoryOpen((v) => !v)}
-                aria-label={historyOpen ? "Hide conversations" : "Show conversations"}
-                aria-expanded={historyOpen}
-                title="Conversations"
-              >
-                <Icon name="panel" size={18} />
-              </button>
-            </div>
-            <div className="dive-session">
-              <span className="dive-session-kicker">Dive</span>
-              <span className="dive-session-title">{activeSession?.title ?? "New conversation"}</span>
-            </div>
-            <div className="dive-top-right">
-              <ModelSelector
-                models={models}
-                activeKey={modelId}
-                defaultKey={defaultKey}
-                offline={Boolean(settingsError)}
-                loading={settingsLoading}
-                onSelect={setModelId}
-              />
-              <button
-                className={`dive-icon-btn ${stripOpen ? "is-active" : ""}`}
-                onClick={() => setStripOpen((v) => !v)}
-                aria-label="Active context"
-                aria-expanded={stripOpen}
-                title="Active context"
-              >
-                <Icon name="graph" size={18} />
-              </button>
-            </div>
-          </header>
-          <div className="dive-stream" ref={streamRef}>
-            <div className="dive-column">
-              {loadingHistory && messages.length === 0 && (
-                <div className="msg">
-                  <div className="msg-avatar">
-                    <Icon name="spark" size={16} />
-                  </div>
-                  <div className="msg-body">
-                    <div className="msg-meta">
-                      <span className="ai-name">ContextOS</span>
-                      <span>recalling</span>
-                    </div>
-                    <div className="md-recall" aria-live="polite">
-                      <span className="md-recall-dots">
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                      <span className="md-recall-text">pulling this dive back from the archive</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-              {isEmpty && (
-                <div className="dive-empty fx-rise">
-                  <p className="dive-empty-kicker">
-                    <span className="dive-empty-dot fx-breathe" />
-                    the dive · memory-injected chat
-                  </p>
-                  <p className="dive-greet">
-                    {greet}
-                    {name ? `, ${name}` : ""}.
-                  </p>
-                  {archiveIsEmpty ? (
-                    <>
-                      <h1 className="dive-empty-title">
-                        Nothing remembered <em>yet.</em>
-                      </h1>
-                      <p className="dive-empty-sub">
-                        Your archive is empty — I hold nothing of yours to recall. Feed me your
-                        first document and it is distilled once into memories every future
-                        question can reach.
-                      </p>
-                      <ArchiveCta kicker="feed the archive" label="Upload your first document" />
-                      <p className="dive-empty-note">meanwhile — general knowledge needs no feeding</p>
-                      <div className="dive-suggest-grid">
-                        {EMPTY_ARCHIVE_SUGGESTIONS.map((suggestion, i) => (
-                          <SuggestionCard key={suggestion.text} suggestion={suggestion} index={i} onPick={handleSend} />
-                        ))}
-                      </div>
-                    </>
-                  ) : archiveDistilling ? (
-                    <>
-                      <h1 className="dive-empty-title">
-                        Distilling in <em>motion.</em>
-                      </h1>
-                      <p className="dive-empty-sub">
-                        {documentCount === 1
-                          ? "Your document is still being distilled into memories."
-                          : `${documentCount} documents are still being distilled into memories.`}{" "}
-                        The first traces ignite the moment extraction finishes.
-                      </p>
-                      <ArchiveCta kicker="watch it distill" label="Open the Archive" />
-                      {resumeTarget && (
-                        <ResumePill title={resumeTarget.title} onPick={() => handleSelectSession(resumeTarget.sessionId)} />
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <h1 className="dive-empty-title">
-                        What shall we <em>remember?</em>
-                      </h1>
-                      <p className="dive-empty-sub">
-                        Every question sweeps vector, text, and graph in parallel. The memories
-                        that answer ignite into the trace before the reply forms.
-                      </p>
-                      {resumeTarget && (
-                        <ResumePill title={resumeTarget.title} onPick={() => handleSelectSession(resumeTarget.sessionId)} />
-                      )}
-                      <div className="dive-suggest-grid">
-                        {SUGGESTIONS.map((suggestion, i) => (
-                          <SuggestionCard key={suggestion.text} suggestion={suggestion} index={i} onPick={handleSend} />
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-              {messages.map((message) => (
-                <MessageBubble key={message.messageId} message={message} />
-              ))}
-              {reaching && <MindReaching />}
-              {showTrace && (
-                <div className="dive-trace fx-rise">
-                  {analysis && (
-                    <div className="dive-trace-head">
-                      <span className="dive-trace-intent">
-                        intent · {analysis.intent.replace(/_/g, " ")}
-                      </span>
-                      <span className="dive-trace-sep" />
-                      {analysis.keyTerms.slice(0, 4).map((term) => (
-                        <span key={term} className="dive-trace-term">
-                          {term}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {stats && (
-                    <p className="dive-trace-stats">
-                      retrieved {trace.length} · {formatMs(stats.context.retrievalTimeMs)} retrieval ·{" "}
-                      {formatMs(stats.totalDurationMs)} total
-                    </p>
-                  )}
-                  <MemoryTrace memories={trace} onInspect={handleInspect} />
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="dive-composer">
-            {error && (
-              <div role="alert" className="dive-error fx-rise">
-                <span className="dive-error-icon">
-                  <Icon name="close" size={11} />
-                </span>
-                <p className="dive-error-text">{error}</p>
-                <button onClick={clearError} className="dive-error-dismiss">
-                  dismiss
-                </button>
-              </div>
-            )}
-            <MessageInput onSend={handleSend} disabled={reaching} />
-            <div className="composer-hints">
-              <span>memories auto-inject</span>
-              <span>esc dismisses panels</span>
-              <span className="count">
-                budget {stats?.context.budgetUsed ?? 0}/{stats?.context.budgetMax ?? FORGETTING_BUDGET_MAX}
+          {import.meta.env.DEV && devPreview && (
+            <div
+              aria-label="Development preview indicator"
+              className="relative z-10 flex flex-none items-center justify-between gap-2 border-b border-[#03122B]/10 bg-[#F2ECE1] px-3 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] dark:border-[#E2D1BD]/10 dark:bg-[#051329] lg:hidden"
+            >
+              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#344156] dark:text-[#C8BFAE]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#8C652D] dark:bg-[#C8A97E]" />
+                Preview mode
               </span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigate(`${ROUTES.login}?preview=0`, { replace: true });
+                  exitDevPreview();
+                }}
+                className="rounded-full border border-[#03122B]/15 bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#03122B] dark:border-[#E2D1BD]/20 dark:bg-[#0A1D3A] dark:text-[#F4EFE6]"
+              >
+                Exit
+              </button>
             </div>
-          </div>
+          )}
+          <DiveTopBar
+            hasTopBanner={import.meta.env.DEV && devPreview && !isDesktop}
+            historyOpen={historyOpen}
+            onToggleHistory={() => setHistoryOpen((v) => !v)}
+            sessionTitle={activeSession?.title ?? "New conversation"}
+            stripOpen={stripOpen}
+            onToggleStrip={() => setStripOpen((v) => !v)}
+            models={models}
+            activeKey={modelId}
+            defaultKey={defaultKey}
+            offline={Boolean(settingsError)}
+            loading={settingsLoading}
+            onSelectModel={setModelId}
+          />
+
+          <DiveStream
+            streamRef={streamRef}
+            messages={messages}
+            reaching={reaching}
+            loadingHistory={loadingHistory}
+            trace={trace}
+            analysis={analysis}
+            stats={stats}
+            onInspect={handleInspect}
+          >
+            {isEmpty && (
+              <DiveEmptyState
+                userName={name}
+                archiveIsEmpty={archiveIsEmpty}
+                archiveDistilling={archiveDistilling}
+                documentCount={documentCount}
+                resumeTitle={resumeTarget?.title ?? null}
+                onResume={() => {
+                  if (resumeTarget) handleSelectSession(resumeTarget.sessionId);
+                }}
+                onPick={handleSend}
+              />
+            )}
+          </DiveStream>
+
+          <DiveComposer
+            error={error}
+            onClearError={clearError}
+            onSend={handleSend}
+            disabled={reaching}
+            budgetUsed={stats?.context.budgetUsed ?? 0}
+            budgetMax={stats?.context.budgetMax ?? FORGETTING_BUDGET_MAX}
+          />
         </div>
       </div>
+
       <ContextStrip
         open={stripOpen}
         onClose={() => setStripOpen(false)}

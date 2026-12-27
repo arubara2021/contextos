@@ -18,7 +18,14 @@ import type {
   LayoutMode,
   Scene,
 } from "../../cortex/types";
+import { getThemePalette, rgba } from "../../styles/themePalette";
 import { ScanlineOverlay } from "./ScanlineOverlay";
+
+export interface CortexCanvasControls {
+  fit: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+}
 
 interface CortexCanvasProps {
   nodes: GraphNode[];
@@ -34,6 +41,7 @@ interface CortexCanvasProps {
   fitSignal?: number;
   drawerOpen?: boolean;
   sheetOpen?: boolean;
+  onControlsReady?: (controls: CortexCanvasControls) => void;
   onCoreClick?: () => void;
   onDomainClick?: (node: GraphNode) => void;
   onDocumentClick?: (node: GraphNode) => void;
@@ -188,7 +196,7 @@ export function CortexCanvas(props: CortexCanvasProps) {
         at: now + 520 + index * 70,
         reverse: outward,
         speed: 0.72,
-        color: "rgba(196, 239, 235, 0.85)",
+        color: rgba(getThemePalette().accentHiRgb, 0.86),
       });
     });
     if (railQueueRef.current.length > 80) {
@@ -233,6 +241,18 @@ export function CortexCanvas(props: CortexCanvasProps) {
       );
     };
     resize();
+    propsRef.current.onControlsReady?.({
+      fit: () => {
+        camera.resetRotation();
+        refitRef.current();
+      },
+      zoomIn: () => {
+        camera.animateTo(camera.x, camera.y, camera.zoom * 1.28);
+      },
+      zoomOut: () => {
+        camera.animateTo(camera.x, camera.y, camera.zoom / 1.28);
+      },
+    });
     const observer = new ResizeObserver(resize);
     observer.observe(container);
     window.addEventListener("resize", resize);
@@ -464,7 +484,6 @@ export function CortexCanvas(props: CortexCanvasProps) {
   };
 
   const handleNodeTap = (node: GraphNode, _touch: boolean) => {
-    console.log("3-NODE_TAP", node.id, node.label, node.kind);
     const current = propsRef.current;
     const kind = node.kind ?? "concept";
     fireRails(node.id);
@@ -495,7 +514,6 @@ export function CortexCanvas(props: CortexCanvasProps) {
   const handlePointerDown = (
     event: CanvasPointerEvent<HTMLCanvasElement>
   ) => {
-    console.log("1-POINTER_DOWN", event.pointerType, event.clientX, event.clientY);
     const engine = engineRef.current;
     if (!engine) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -513,7 +531,6 @@ export function CortexCanvas(props: CortexCanvasProps) {
     }
 
     const node = pickNode(ox, oy, touch);
-    console.log("2-PICK_RESULT", node?.id ?? "NULL", "screen:", ox, oy, "world:", engine.camera.screenToWorld(ox, oy, sizeRef.current.width, sizeRef.current.height), "size:", sizeRef.current.width, sizeRef.current.height, "zoom:", engine.camera.zoom);
     downRef.current = {
       x: ox,
       y: oy,
@@ -746,10 +763,7 @@ export function CortexCanvas(props: CortexCanvasProps) {
       />
       <div
         className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse at center, transparent 52%, rgba(8, 6, 5, 0.5) 100%)",
-        }}
+        style={{ background: "var(--cortex-vignette)" }}
       />
       <ScanlineOverlay active={props.retrieving} />
     </div>

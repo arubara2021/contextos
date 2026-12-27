@@ -1,0 +1,201 @@
+/* ==========================================================================
+   Auth — Archival Astrolabe & Editorial Split
+   Pure compositor-friendly CSS motion (transform / opacity / dashoffset).
+   ========================================================================== */
+
+.auth-stage {
+  background:
+    radial-gradient(680px 520px at 50% 44%, rgba(200, 169, 126, 0.11), transparent 62%),
+    radial-gradient(560px 420px at 14% 12%, rgba(22, 48, 92, 0.55), transparent 60%),
+    linear-gradient(168deg, #03122b 0%, #020d24 58%, #010818 100%);
+  color: #f4efe6;
+}
+
+.auth-stage-mobile {
+  background:
+    radial-gradient(360px 200px at 50% 38%, rgba(200, 169, 126, 0.16), transparent 68%),
+    linear-gradient(180deg, #03122b 0%, #020d24 100%);
+  color: #f4efe6;
+}
+
+.auth-stage-mobile .btn-orbit.auth-inv-btn {
+  background: rgba(244, 239, 230, 0.08);
+  border-color: rgba(226, 209, 189, 0.28);
+  color: #f4efe6;
+}
+
+.auth-stage-mobile .btn-orbit.auth-inv-btn:hover {
+  background: rgba(244, 239, 230, 0.15);
+  border-color: rgba(200, 169, 126, 0.55);
+}
+
+.auth-stage-mobile .btn-orbit.auth-inv-btn svg {
+  color: #f4efe6;
+  stroke: #f4efe6;
+}
+
+/* Override Logo strokes cleanly inside dark felt-navy stage */
+.auth-logo-inv .logo-mark path,
+.auth-logo-inv .logo-mark circle {
+  stroke: #f4efe6;
+}
+.auth-logo-inv .logo-mark .logo-orbit {
+  stroke: #c8a97e;
+}
+.auth-logo-inv .logo-mark .logo-node {
+  fill: #c8a97e;
+  stroke: #020d24;
+}
+.auth-logo-inv .logo-mark circle[r="3.1"] {
+  fill: #c8a97e;
+  stroke: none;
+}
+
+/* Light/Dark adaptive logo inside light form panel */
+.auth-logo-adaptive .logo-mark path,
+.auth-logo-adaptive .logo-mark circle {
+  stroke: #03122b;
+}
+.auth-logo-adaptive .logo-mark .logo-orbit {
+  stroke: #8c652d;
+}
+.auth-logo-adaptive .logo-mark .logo-node {
+  fill: #8c652d;
+  stroke: #faf6ef;
+}
+.auth-logo-adaptive .logo-mark circle[r="3.1"] {
+  fill: #8c652d;
+  stroke: none;
+}
+:root[data-theme="dark"] .auth-logo-adaptive .logo-mark path,
+:root[data-theme="dark"] .auth-logo-adaptive .logo-mark circle {
+  stroke: #f4efe6;
+}
+:root[data-theme="dark"] .auth-logo-adaptive .logo-mark .logo-orbit {
+  stroke: #c8a97e;
+}
+:root[data-theme="dark"] .auth-logo-adaptive .logo-mark .logo-node {
+  fill: #c8a97e;
+  stroke: #051329;
+}
+:root[data-theme="dark"] .auth-logo-adaptive .logo-mark circle[r="3.1"] {
+  fill: #c8a97e;
+  stroke: none;
+}
+
+@keyframes auth-spin-cw {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes auth-spin-ccw {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes auth-filament {
+  from {
+    stroke-dashoffset: 180;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes auth-pulse-ring {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+@keyframes auth-node-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.auth-orbit-cw {
+  transform-box: view-box;
+  transform-origin: 260px 260px;
+  animation: auth-spin-cw 64s linear infinite;
+}
+
+.auth-orbit-ccw {
+  transform-box: view-box;
+  transform-origin: 260px 260px;
+  animation: auth-spin-ccw 92s linear infinite;
+}
+
+.auth-filament {
+  stroke-dasharray: 26 154;
+  animation: auth-filament 5.6s linear infinite;
+}
+
+.auth-filament-delay {
+  stroke-dasharray: 22 158;
+  animation: auth-filament 7.2s linear infinite;
+  animation-delay: -2.4s;
+}
+
+.auth-core-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: auth-pulse-ring 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.auth-node-breathe {
+  animation: auth-node-glow 4.2s ease-in-out infinite;
+}
+
+.auth-node-breathe-slow {
+  animation: auth-node-glow 5.8s ease-in-out infinite;
+  animation-delay: -2s;
+}
+
+/* Soft parchment/navy seam on right form canvas */
+.auth-form-bg {
+  background:
+    radial-gradient(640px 440px at 88% 8%, rgba(140, 101, 45, 0.08), transparent 62%),
+    #ece4d6;
+  color: #03122b;
+}
+
+:root[data-theme="dark"] .auth-form-bg {
+  background:
+    radial-gradient(640px 440px at 88% 8%, rgba(200, 169, 126, 0.07), transparent 62%),
+    #051329;
+  color: #f4efe6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-orbit-cw,
+  .auth-orbit-ccw,
+  .auth-filament,
+  .auth-filament-delay,
+  .auth-core-pulse,
+  .auth-node-breathe,
+  .auth-node-breathe-slow {
+    animation: none !important;
+  }
+
+  .auth-filament,
+  .auth-filament-delay {
+    stroke-dasharray: none;
+    opacity: 0.35;
+  }
+}

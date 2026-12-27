@@ -1,38 +1,77 @@
+import { lazy, Suspense } from "react";
+import { MotionConfig } from "framer-motion";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
-import { LoginPage } from "./auth/LoginPage";
-import { SignupPage } from "./auth/SignupPage";
-import { ShellLayout } from "./components/layout/ShellLayout";
-import { CortexPage } from "./pages/CortexPage";
-import { DivePage } from "./pages/DivePage";
-import { ArchivePage } from "./pages/ArchivePage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { OnboardingPage } from "./pages/OnboardingPage";
-import { LandingPage } from "./pages/LandingPage";
+import { ThemeProvider } from "./contexts/ThemeContext";
 import { ROUTES } from "./constants";
+
+const LandingPage = lazy(() =>
+  import("./pages/LandingPage").then((m) => ({ default: m.LandingPage }))
+);
+const LoginPage = lazy(() =>
+  import("./auth/LoginPage").then((m) => ({ default: m.LoginPage }))
+);
+const SignupPage = lazy(() =>
+  import("./auth/SignupPage").then((m) => ({ default: m.SignupPage }))
+);
+const ShellLayout = lazy(() =>
+  import("./components/layout/ShellLayout").then((m) => ({ default: m.ShellLayout }))
+);
+const CortexPage = lazy(() =>
+  import("./pages/CortexPage").then((m) => ({ default: m.CortexPage }))
+);
+const DivePage = lazy(() =>
+  import("./pages/DivePage").then((m) => ({ default: m.DivePage }))
+);
+const ArchivePage = lazy(() =>
+  import("./pages/ArchivePage").then((m) => ({ default: m.ArchivePage }))
+);
+const SettingsPage = lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
+);
+const OnboardingPage = lazy(() =>
+  import("./pages/OnboardingPage").then((m) => ({ default: m.OnboardingPage }))
+);
+
+function RouteFallback() {
+  return (
+    <div className="route-fallback" role="status" aria-label="Loading">
+      <span className="route-fallback-ring" aria-hidden="true" />
+    </div>
+  );
+}
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path={ROUTES.login} element={<LoginPage />} />
-          <Route path={ROUTES.signup} element={<SignupPage />} />
-          <Route element={<ProtectedRoute />}>
-            <Route element={<ShellLayout />}>
-              <Route path={ROUTES.cortex} element={<CortexPage />} />
-              <Route path={ROUTES.dive} element={<DivePage />} />
-              <Route path={`${ROUTES.dive}/:sessionId`} element={<DivePage />} />
-              <Route path={ROUTES.archive} element={<ArchivePage />} />
-              <Route path={ROUTES.settings} element={<SettingsPage />} />
-              <Route path={ROUTES.onboarding} element={<OnboardingPage />} />
-            </Route>
-          </Route>
-          <Route path="*" element={<Navigate to="/" />} />
-        </Routes>
-      </AuthProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <MotionConfig reducedMotion="user">
+        <BrowserRouter>
+          <AuthProvider>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route path={ROUTES.login} element={<LoginPage />} />
+                <Route path={ROUTES.signup} element={<SignupPage />} />
+                <Route element={<ProtectedRoute />}>
+                  <Route element={<ShellLayout />}>
+                    <Route path={ROUTES.cortex} element={<CortexPage />} />
+                    <Route path={ROUTES.dive} element={<DivePage />} />
+                    <Route
+                      path={`${ROUTES.dive}/:sessionId`}
+                      element={<DivePage />}
+                    />
+                    <Route path={ROUTES.archive} element={<ArchivePage />} />
+                    <Route path={ROUTES.settings} element={<SettingsPage />} />
+                    <Route path={ROUTES.onboarding} element={<OnboardingPage />} />
+                  </Route>
+                </Route>
+                <Route path="*" element={<Navigate to="/" />} />
+              </Routes>
+            </Suspense>
+          </AuthProvider>
+        </BrowserRouter>
+      </MotionConfig>
+    </ThemeProvider>
   );
 }

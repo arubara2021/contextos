@@ -3,8 +3,11 @@ import {
   api,
   ApiError,
   clearToken,
+  DEV_PREVIEW_EVENT,
+  exitDevPreview,
   getStoredUser,
   getToken,
+  isDevPreviewActive,
   isTokenExpired,
   setStoredUser,
   setToken,
@@ -12,22 +15,23 @@ import {
 } from "../api";
 import type { User } from "../types";
 
-const DEV_BYPASS_AUTH = import.meta.env.VITE_DEV_BYPASS === "true";
-const DEV_TOKEN = "dev-bypass-token";
-const DEV_USER: User = {
-  userId: "dev-user-00000000-0000-0000-0000-000000000000",
-  email: "demo@contextos.local",
-  displayName: "Vera Lindqvist",
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-};
+const DEV_BYPASS_AUTH =
+  import.meta.env.DEV && import.meta.env.VITE_DEV_BYPASS === "true";
+const DEV_PREVIEW_TOKEN = "dev-preview-token";
+const LEGACY_DEV_TOKEN = "dev-bypass-token";
 
 const DEMO_STORAGE_KEY = "contextos.demo";
 const DEMO_TOKEN_KEY = "contextos.demo.token";
 
-if (DEV_BYPASS_AUTH) {
-  setToken(DEV_TOKEN);
-  setStoredUser(DEV_USER);
+function createDevPreviewUser(): User {
+  const now = new Date().toISOString();
+  return {
+    userId: "dev-preview-user-0000-0000-000000000001",
+    email: "preview@contextos.local",
+    displayName: "Vera Lindqvist",
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 interface AuthState {
@@ -114,19 +118,24 @@ function persistSandboxMint(data: SandboxMint): void {
 }
 
 function createInitialState(): AuthState {
-  if (DEV_BYPASS_AUTH) {
+  if (import.meta.env.DEV && (DEV_BYPASS_AUTH || isDevPreviewActive())) {
     return {
-      user: DEV_USER,
-      token: DEV_TOKEN,
+      user: createDevPreviewUser(),
+      token: DEV_PREVIEW_TOKEN,
       initializing: false,
       authenticating: false,
       error: null,
     };
   }
+
   const storedToken = getToken();
-  if (storedToken && storedToken === DEV_TOKEN) {
+  if (
+    storedToken &&
+    (storedToken === LEGACY_DEV_TOKEN || storedToken === DEV_PREVIEW_TOKEN)
+  ) {
     clearToken();
   }
+
   const token = getToken();
   const sandbox = isSandboxSession();
   if (sandbox) {
@@ -143,6 +152,7 @@ function createInitialState(): AuthState {
       error: null,
     };
   }
+
   const expired = !token || isTokenExpired();
   return {
     user: expired ? null : getStoredUser(),
@@ -157,10 +167,50 @@ export function useAuth() {
   const [state, setState] = useState<AuthState>(createInitialState);
 
   useEffect(() => {
-    if (DEV_BYPASS_AUTH) {
-      return;
-    }
     let cancelled = false;
+
+    const onDevPreviewChange = () => {
+      if (!import.meta.env.DEV || cancelled) return;
+      if (DEV_BYPASS_AUTH || isDevPreviewActive()) {
+        setState({
+          user: createDevPreviewUser(),
+          token: DEV_PREVIEW_TOKEN,
+          initializing: false,
+          authenticating: false,
+          error: null,
+        });
+      } else {
+        const realToken = getToken();
+        const realUser = getStoredUser();
+        if (
+          realToken &&
+          realToken !== DEV_PREVIEW_TOKEN &&
+          realToken !== LEGACY_DEV_TOKEN &&
+          !isTokenExpired() &&
+          realUser
+        ) {
+          setState({
+            user: realUser,
+            token: realToken,
+            initializing: false,
+            authenticating: false,
+            error: null,
+          });
+        } else {
+          setState({ ...EMPTY_STATE });
+        }
+      }
+    };
+
+    if (import.meta.env.DEV) {
+      window.addEventListener(DEV_PREVIEW_EVENT, onDevPreviewChange);
+      if (DEV_BYPASS_AUTH || isDevPreviewActive()) {
+        return () => {
+          cancelled = true;
+          window.removeEventListener(DEV_PREVIEW_EVENT, onDevPreviewChange);
+        };
+      }
+    }
 
     const healSandbox = () =>
       api.demo
@@ -184,6 +234,7 @@ export function useAuth() {
 
     const onUnauthorized = () => {
       if (cancelled) return;
+      if (import.meta.env.DEV && isDevPreviewActive()) return;
       if (isSandboxSession() || hasDemoMarker()) {
         void healSandbox();
         return;
@@ -199,18 +250,22 @@ export function useAuth() {
       clearToken();
       setState({ ...EMPTY_STATE });
       return () => {
+        cancelled = true;
         window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+        if (import.meta.env.DEV) {
+          window.removeEventListener(DEV_PREVIEW_EVENT, onDevPreviewChange);
+        }
       };
     }
 
     const heal =
       sandbox && (!token || isTokenExpired())
         ? api.demo
-          .startSandbox()
-          .then((data) => {
-            if (!cancelled) persistSandboxMint(data);
-          })
-          .catch(() => undefined)
+            .startSandbox()
+            .then((data) => {
+              if (!cancelled) persistSandboxMint(data);
+            })
+            .catch(() => undefined)
         : Promise.resolve();
 
     heal
@@ -272,22 +327,24 @@ export function useAuth() {
     return () => {
       cancelled = true;
       window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+      if (import.meta.env.DEV) {
+        window.removeEventListener(DEV_PREVIEW_EVENT, onDevPreviewChange);
+      }
     };
   }, []);
 
   const login = useCallback(
     async (email: string, password: string, remember = true) => {
-      if (DEV_BYPASS_AUTH) {
-        setToken(DEV_TOKEN);
-        setStoredUser(DEV_USER);
+      if (import.meta.env.DEV && (DEV_BYPASS_AUTH || isDevPreviewActive())) {
+        const user = createDevPreviewUser();
         setState((current) => ({
           ...current,
-          user: DEV_USER,
-          token: DEV_TOKEN,
+          user,
+          token: DEV_PREVIEW_TOKEN,
           authenticating: false,
           error: null,
         }));
-        return DEV_USER;
+        return user;
       }
       setState((current) => ({
         ...current,
@@ -328,18 +385,17 @@ export function useAuth() {
 
   const register = useCallback(
     async (email: string, password: string, displayName: string) => {
-      if (DEV_BYPASS_AUTH) {
-        const user = {
-          ...DEV_USER,
-          displayName: displayName.trim() || DEV_USER.displayName,
-          email: email.trim().toLowerCase(),
+      if (import.meta.env.DEV && (DEV_BYPASS_AUTH || isDevPreviewActive())) {
+        const base = createDevPreviewUser();
+        const user: User = {
+          ...base,
+          displayName: displayName.trim() || base.displayName,
+          email: email.trim().toLowerCase() || base.email,
         };
-        setToken(DEV_TOKEN);
-        setStoredUser(user);
         setState((current) => ({
           ...current,
           user,
-          token: DEV_TOKEN,
+          token: DEV_PREVIEW_TOKEN,
           authenticating: false,
           error: null,
         }));
@@ -387,7 +443,9 @@ export function useAuth() {
   );
 
   const logout = useCallback(() => {
-    if (DEV_BYPASS_AUTH) return;
+    if (import.meta.env.DEV && isDevPreviewActive()) {
+      exitDevPreview();
+    }
     clearDemoStorage();
     clearToken();
     setState({ ...EMPTY_STATE });
@@ -395,14 +453,10 @@ export function useAuth() {
 
   const updateProfile = useCallback(
     async (params: { email?: string; displayName?: string }) => {
-      if (DEV_BYPASS_AUTH) {
-        const user = { ...DEV_USER, ...params } as User;
-        setStoredUser(user);
-        setState((current) => ({ ...current, user }));
-        return user;
-      }
       const { user } = await api.auth.updateMe(params);
-      setStoredUser(user);
+      if (!(import.meta.env.DEV && isDevPreviewActive())) {
+        setStoredUser(user);
+      }
       setState((current) => ({ ...current, user }));
       return user;
     },
@@ -411,9 +465,6 @@ export function useAuth() {
 
   const updatePassword = useCallback(
     (currentPassword: string, newPassword: string) => {
-      if (DEV_BYPASS_AUTH) {
-        return Promise.resolve({ message: "Password updated (dev mode)" });
-      }
       return api.auth.updatePassword(currentPassword, newPassword);
     },
     []

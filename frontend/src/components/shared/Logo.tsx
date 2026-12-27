@@ -1,69 +1,63 @@
-import { useId } from "react";
-
 interface LogoProps {
   size?: number;
   animated?: boolean;
 }
 
-export function Logo({ size = 34, animated = true }: LogoProps) {
-  const id = useId();
-  const gradientId = `logo-ring-${id}`;
-
+/**
+ * Cobalt & Porcelain mark — an octagonal memory aperture. The dashed lime
+ * orbit rotates and the signal node breathes with pure CSS (transform/opacity
+ * only, paused for prefers-reduced-motion).
+ */
+export function Logo({ size = 34 }: LogoProps) {
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 64 64"
       fill="none"
+      className="logo-mark"
       aria-label="ContextOS"
       role="img"
     >
-      <defs>
-        <linearGradient
-          id={gradientId}
-          x1="12"
-          y1="52"
-          x2="52"
-          y2="12"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0" stopColor="#C8551F" />
-          <stop offset="1" stopColor="#FFB15C" />
-        </linearGradient>
-      </defs>
+      {/* Notched octagon frame */}
       <path
-        d="M50.5 40.5A21 21 0 1 1 46 17"
-        stroke={`url(#${gradientId})`}
-        strokeWidth="3"
+        d="M21 6.5h22l14.5 14.5v22L43 57.5H21L6.5 43V21Z"
+        stroke="var(--ember)"
+        strokeOpacity="0.3"
+        strokeWidth="1.6"
+      />
+      {/* Rotating dashed lime orbit */}
+      <circle
+        className="logo-orbit"
+        cx="32"
+        cy="32"
+        r="21"
+        stroke="var(--mineral)"
+        strokeOpacity="0.7"
+        strokeWidth="1.5"
+        strokeDasharray="2.5 6"
         strokeLinecap="round"
       />
-      <circle cx="47.5" cy="14.5" r="4" fill="#FFB15C">
-        {animated && (
-          <animate
-            attributeName="opacity"
-            values="1;0.65;1"
-            dur="3s"
-            repeatCount="indefinite"
-          />
-        )}
-      </circle>
-      <circle cx="55.5" cy="33" r="2.8" fill="#FF8A3D" opacity="0.8" />
-      <circle
-        cx="17.5"
-        cy="51"
-        r="2.2"
-        fill="#FF5C49"
-        opacity="0.55"
-        className={animated ? "fx-flicker" : ""}
+      {/* Cobalt aperture */}
+      <path
+        d="M42.5 23.2A15.5 15.5 0 1 0 42.5 40.8"
+        stroke="var(--ember)"
+        strokeWidth="5"
+        strokeLinecap="round"
       />
-      <circle
-        cx="58"
-        cy="9.5"
-        r="1.6"
-        fill="#8FD8D2"
-        opacity="0.9"
-        className={animated ? "fx-breathe" : ""}
+      {/* Signal node */}
+      <rect
+        className="logo-node"
+        x="42.5"
+        y="27.5"
+        width="9"
+        height="9"
+        rx="2.4"
+        fill="var(--signal)"
+        stroke="var(--mineral-deep)"
+        strokeWidth="1.2"
       />
+      <circle cx="32" cy="32" r="3.1" fill="var(--ember)" />
     </svg>
   );
 }

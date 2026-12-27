@@ -1,33 +1,37 @@
+import { cn } from "../../lib/utils";
+
 interface ContextBudgetIndicatorProps {
   used: number;
   max: number;
   compact?: boolean;
+  className?: string;
 }
 
 export function ContextBudgetIndicator({
   used,
   max,
   compact = false,
+  className,
 }: ContextBudgetIndicatorProps) {
-  const ratio = max > 0 ? Math.min(1, used / max) : 0;
-  const radius = compact ? 15 : 21;
-  const stroke = compact ? 3 : 4;
+  const ratio = max > 0 ? Math.min(1, Math.max(0, used / max)) : 0;
+  const radius = compact ? 15 : 20;
+  const stroke = compact ? 3 : 3.5;
   const size = (radius + stroke) * 2 + 2;
   const circumference = 2 * Math.PI * radius;
   const filled = circumference * ratio;
-  const hot = ratio >= 0.8;
-  const color = hot ? "#FF5C49" : "#FF8A3D";
+  const hot = ratio >= 0.85;
+  const color = hot ? "var(--flare)" : "var(--ember)";
 
   return (
     <div
-      className="flex items-center gap-3"
-      title={`Forgetting budget: ${used} of ${max} memories`}
+      className={cn("inline-flex items-center gap-3", className)}
+      title={`Forgetting budget: ${used} of ${max} active context slots`}
     >
       <svg
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
-        className="-rotate-90"
+        className="-rotate-90 flex-none"
         aria-hidden="true"
       >
         <circle
@@ -35,7 +39,7 @@ export function ContextBudgetIndicator({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="rgba(236, 229, 218, 0.1)"
+          stroke="var(--line-strong)"
           strokeWidth={stroke}
         />
         <circle
@@ -46,21 +50,23 @@ export function ContextBudgetIndicator({
           stroke={color}
           strokeWidth={stroke}
           strokeLinecap="round"
-          strokeDasharray={`${filled} ${circumference - filled}`}
-          style={{
-            transition: "stroke-dasharray 0.8s cubic-bezier(0.22, 1, 0.36, 1)",
-            filter: `drop-shadow(0 0 4px ${color})`,
-          }}
+          strokeDasharray={`${filled} ${Math.max(0, circumference - filled)}`}
+          className="transition-[stroke-dasharray] duration-500 ease-out-expo"
         />
       </svg>
 
       {!compact && (
-        <div>
-          <p className={`t-mono text-[13px] ${hot ? "text-flare" : "text-bone"}`}>
+        <div className="min-w-0">
+          <p
+            className={cn(
+              "font-mono text-[13px] font-medium tabular-nums leading-none",
+              hot ? "text-flare" : "text-bone"
+            )}
+          >
             {used}
-            <span className="text-stone/60">/{max}</span>
+            <span className="text-faint">/{max}</span>
           </p>
-          <p className="t-mono text-[8.5px] uppercase tracking-[0.2em] text-stone">
+          <p className="mt-1 font-mono text-[12px]  tracking-[0.01em] text-stone">
             forgetting budget
           </p>
         </div>

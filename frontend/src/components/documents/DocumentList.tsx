@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Icon } from "../shared/Icon";
+import { EmptyState } from "../shared/EmptyState";
+import { cn } from "../../lib/utils";
 import { formatBytes } from "../../utils/format";
 import { relativeTime } from "../../utils/date";
 import type { DocumentSummary } from "../../types";
@@ -10,34 +12,46 @@ interface DocumentListProps {
   loading: boolean;
   onDelete: (documentId: string) => void;
   onOpen: (documentId: string) => void;
+  onOpenInCortex?: (documentId: string) => void;
   activeId: string | null;
 }
 
 export const TYPE_COLORS: Record<string, string> = {
-  ".pdf": "#FF8A3D",
-  ".docx": "#86B4E8",
-  ".doc": "#86B4E8",
-  ".md": "#8FD8D2",
-  ".markdown": "#8FD8D2",
-  ".txt": "#A29384",
-  ".json": "#F4D06F",
-  ".csv": "#9DB98A",
-  ".html": "#E39AB8",
-  ".py": "#9DB98A",
-  ".ts": "#8FD8D2",
-  ".js": "#F4D06F",
+  ".pdf": "var(--ember)",
+  ".docx": "var(--mineral)",
+  ".doc": "var(--mineral)",
+  ".md": "var(--mineral)",
+  ".markdown": "var(--mineral)",
+  ".txt": "var(--stone)",
+  ".json": "var(--warn)",
+  ".csv": "var(--moss)",
+  ".html": "var(--flare)",
+  ".py": "var(--moss)",
+  ".ts": "var(--mineral)",
+  ".js": "var(--warn)",
 };
 
 export function getDocExt(fileType: string): string {
-  const e = fileType && fileType.startsWith(".") ? fileType.toLowerCase() : `.${(fileType || "").toLowerCase()}`;
+  const e =
+    fileType && fileType.startsWith(".")
+      ? fileType.toLowerCase()
+      : `.${(fileType || "").toLowerCase()}`;
   return e && e.length > 1 ? e : ".file";
 }
 
 export function getDocColor(fileType: string): string {
-  return TYPE_COLORS[getDocExt(fileType)] ?? "#A29384";
+  return TYPE_COLORS[getDocExt(fileType)] ?? "var(--stone)";
 }
 
-export function DocumentList({ documents, storage, loading, onDelete, onOpen, activeId }: DocumentListProps) {
+export function DocumentList({
+  documents,
+  storage,
+  loading,
+  onDelete,
+  onOpen,
+  onOpenInCortex,
+  activeId,
+}: DocumentListProps) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   const handleDelete = (documentId: string) => {
@@ -49,94 +63,130 @@ export function DocumentList({ documents, storage, loading, onDelete, onOpen, ac
     setConfirmingId(documentId);
     window.setTimeout(
       () => setConfirmingId((current) => (current === documentId ? null : current)),
-      2600
+      3000
     );
   };
 
   return (
-    <section className="panel overflow-hidden">
-      <div className="panel-head">
-        <span className="panel-title">The vault · {documents.length}</span>
+    <section className="overflow-hidden rounded-2xl border border-line bg-coal/90 shadow-soft">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3.5 sm:px-6">
+        <span className="font-mono text-[12px] font-medium  tracking-[0.01em] text-stone tabular-nums">
+          The vault · {documents.length}
+        </span>
         {storage && (
-          <span className="t-mono text-[9px] uppercase tracking-[0.18em] text-stone">
+          <span className="font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
             {formatBytes(storage.totalSizeBytes)} · {storage.objectCount} objects
           </span>
         )}
       </div>
 
       {loading ? (
-        <div className="flex flex-col gap-4 px-5 py-5">
+        <div className="space-y-4 px-5 py-5">
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center gap-4">
-              <span className="h-9 w-9 flex-none animate-pulse rounded-lg bg-soot" />
-              <div className="flex-1">
-                <div className="h-3.5 w-1/3 animate-pulse rounded bg-soot" />
-                <div className="mt-2 h-2.5 w-1/5 animate-pulse rounded bg-soot" />
+              <span className="h-10 w-10 flex-none rounded-xl bg-soot/80" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3.5 w-1/3 rounded bg-soot/80" />
+                <div className="h-2.5 w-1/5 rounded bg-soot/70" />
               </div>
             </div>
           ))}
         </div>
       ) : documents.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-          <span className="empty-glyph">
-            <Icon name="archive" size={24} />
-          </span>
-          <p className="font-display text-lg font-medium text-bone">The vault is empty</p>
-          <p className="max-w-xs text-[13px] font-light leading-relaxed text-stone">
-            Every document you feed becomes a constellation of memories in the graph.
-          </p>
-        </div>
+        <EmptyState
+          compact
+          icon="archive"
+          title="The vault is empty"
+          sub="Every document you ingest becomes a constellation of connected memories in the graph."
+        />
       ) : (
-        <div className="flex flex-col">
+        <div className="divide-y divide-line">
           {documents.map((doc) => {
             const ext = getDocExt(doc.fileType);
             const color = getDocColor(doc.fileType);
             const confirming = confirmingId === doc.documentId;
             const isActive = activeId === doc.documentId;
+
             return (
               <div
                 key={doc.documentId}
-                role="button"
-                tabIndex={0}
-                aria-label={`Open ${doc.filename}`}
-                onClick={() => onOpen(doc.documentId)}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onOpen(doc.documentId);
-                  }
-                }}
-                className={`vault-row group flex items-center gap-3 border-b border-line px-4 py-3 transition-colors last:border-b-0 hover:bg-soot/60 focus-visible:bg-soot/60 sm:gap-4 sm:px-5 sm:py-3.5 ${isActive ? "is-open" : ""
-                  }`}
-                style={{ ["--spine" as string]: color }}
+                className={cn(
+                  "group relative flex items-center gap-3 px-4 py-3 transition-colors duration-150 sm:gap-4 sm:px-6 sm:py-3.5",
+                  isActive ? "bg-ember-faint/60" : "hover:bg-soot/65"
+                )}
               >
+                {/* Extension spine marker */}
                 <span
-                  className="t-mono flex h-8 w-8 flex-none items-center justify-center rounded-lg border border-line-strong bg-coal text-[7px] uppercase transition-shadow duration-300 group-hover:shadow-[0_0_14px_-4px_var(--spine)] sm:h-9 sm:w-9 sm:text-[8px]"
-                  style={{ color }}
-                >
-                  {ext.replace(".", "")}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] text-bone sm:text-[13.5px]">{doc.filename}</p>
-                  <p className="t-mono mt-0.5 text-[8.5px] uppercase tracking-[0.14em] text-stone/50 sm:text-[9px]">
-                    ingested {relativeTime(doc.uploadedAt)}
-                  </p>
-                </div>
-                <span className="vault-open" aria-hidden="true">
-                  <Icon name="chevron" size={15} />
-                </span>
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full transition-opacity duration-150",
+                    isActive ? "opacity-100" : "opacity-45 group-hover:opacity-100"
+                  )}
+                  style={{ background: color }}
+                />
+
                 <button
-                  className={`vault-del btn btn-sm ${confirming ? "btn-danger" : "btn-ghost"}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDelete(doc.documentId);
-                  }}
-                  aria-label={`Delete ${doc.filename}`}
+                  type="button"
+                  onClick={() => onOpen(doc.documentId)}
+                  aria-label={`Inspect ${doc.filename}`}
+                  className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 text-left active:scale-[0.99] sm:gap-3.5"
                 >
-                  <Icon name="trash" size={12} />
-                  {confirming && "Sure?"}
+                  <span
+                    className="flex h-9 w-9 flex-none items-center justify-center rounded-xl border border-line-strong bg-soot/70 font-mono text-[12px] font-medium "
+                    style={{ color }}
+                  >
+                    {ext.replace(".", "")}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-medium text-bone">
+                      {doc.filename}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[12px]  tracking-[0.01em] text-faint">
+                      ingested {relativeTime(doc.uploadedAt)}
+                    </p>
+                  </div>
                 </button>
+
+                <div className="flex flex-none items-center gap-1.5">
+                  {onOpenInCortex && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenInCortex(doc.documentId)}
+                      title="Open in Cortex"
+                      aria-label={`Open ${doc.filename} in Cortex`}
+                      className="hidden h-9 items-center gap-1.5 rounded-xl border border-line-strong bg-soot/60 px-2.5 font-mono text-[12px]  tracking-[0.01em] text-stone transition-colors hover:border-ember/40 hover:text-ember sm:inline-flex"
+                    >
+                      <Icon name="cortex" size={13} />
+                      <span>Cortex</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => onOpen(doc.documentId)}
+                    aria-label={`Open ${doc.filename}`}
+                    className="grid h-10 w-10 place-items-center rounded-xl border border-transparent text-stone transition-colors hover:border-line-strong hover:bg-coal hover:text-bone"
+                  >
+                    <Icon name="chevron" size={15} className="-rotate-90" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(doc.documentId)}
+                    aria-label={
+                      confirming ? `Confirm delete ${doc.filename}` : `Delete ${doc.filename}`
+                    }
+                    className={cn(
+                      "inline-flex h-10 min-w-[40px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-[12px] font-medium transition-[opacity,background-color,border-color,color] duration-150",
+                      confirming
+                        ? "border-flare/40 bg-flare/10 text-flare opacity-100"
+                        : "border-transparent text-faint opacity-80 hover:border-flare/30 hover:bg-flare/10 hover:text-flare md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+                    )}
+                  >
+                    <Icon name="trash" size={13} />
+                    {confirming && <span>Sure?</span>}
+                  </button>
+                </div>
               </div>
             );
           })}

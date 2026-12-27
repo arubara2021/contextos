@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../shared/Icon";
+import { Button } from "../shared/Button";
 import { api } from "../../api";
 import { useSettings } from "../../hooks/useSettings";
+import { cn } from "../../lib/utils";
 import { formatDuration, formatMs } from "../../utils/format";
 import type { HealthResponse } from "../../types";
 
@@ -38,77 +40,112 @@ export function ApiSettings() {
       ? "checking"
       : "unreachable";
 
-  const statusColor =
-    status === "live" ? "var(--moss)" : status === "degraded" ? "var(--ember)" : "var(--flare)";
+  const statusDotClass =
+    status === "live"
+      ? "bg-[#157347] dark:bg-[#4FD18B]"
+      : status === "degraded"
+        ? "bg-[#B56900] dark:bg-[#F2B44C]"
+        : status === "checking"
+          ? "bg-[#8C652D] dark:bg-[#C8A97E]"
+          : "bg-[#B4233C] dark:bg-[#F28496]";
 
   const defaultModel = settings?.models.available.find(
     (model) => model.key === settings.models.default
   );
 
   const rows = [
-    { label: "endpoint", value: "localhost:3001/api" },
-    { label: "environment", value: health?.environment ?? "—" },
-    { label: "version", value: health?.version ?? "—" },
-    { label: "uptime", value: health ? formatDuration(health.uptime) : "—" },
-    { label: "default model", value: defaultModel?.displayName ?? "—" },
+    { label: "Endpoint", value: "/api" },
+    { label: "Environment", value: health?.environment ?? "—" },
+    { label: "Version", value: health?.version ?? "—" },
+    { label: "Uptime", value: health ? formatDuration(health.uptime) : "—" },
+    { label: "Default model", value: defaultModel?.displayName ?? "—" },
   ];
 
+  const latencyColorClass =
+    latency === null
+      ? "text-[#525B6C] dark:text-[#9E9487]"
+      : latency < 120
+        ? "text-[#03122B] dark:text-[#F4EFE6]"
+        : latency < 400
+          ? "text-[#8C652D] dark:text-[#C8A97E]"
+          : "text-[#B4233C] dark:text-[#F28496]";
+
   return (
-    <section className="panel settings-panel">
-      <span className="panel-accent" />
-      <div className="panel-head">
+    <section className="w-full min-w-0 overflow-hidden rounded-[16px] border border-[#03122B]/15 bg-white shadow-[0_1px_2px_rgba(3,18,43,0.04),0_10px_26px_-18px_rgba(3,18,43,0.2)] dark:border-[#E2D1BD]/15 dark:bg-[#0A1D3A]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#03122B]/10 px-4 py-3.5 sm:px-5 sm:py-4 dark:border-[#E2D1BD]/10">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="panel-medallion">
+          <span className="grid h-9 w-9 flex-none place-items-center rounded-[10px] border border-[#8C652D]/20 bg-[#8C652D]/10 text-[#8C652D] dark:border-[#C8A97E]/25 dark:bg-[#C8A97E]/15 dark:text-[#C8A97E]">
             <Icon name="graph" size={16} />
           </span>
-          <div className="panel-head-text">
-            <span className="panel-title">Backend link</span>
-            <span className="panel-kicker">the pulse between interface and memory</span>
+          <div className="min-w-0">
+            <h2 className="font-display text-[15px] font-semibold text-[#03122B] dark:text-[#F4EFE6]">
+              Backend link
+            </h2>
+            <p className="mt-0.5 text-[12.5px] text-[#525B6C] dark:text-[#9E9487]">
+              Pulse between interface and memory
+            </p>
           </div>
         </div>
-        <button className="btn btn-ghost btn-sm" onClick={() => void ping()} disabled={checking}>
-          <Icon name="refresh" size={13} className={checking ? "fx-spin-slow" : ""} />
+
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => void ping()}
+          disabled={checking}
+          icon={
+            <Icon
+              name="refresh"
+              size={13}
+              className={checking ? "motion-safe:animate-spin" : ""}
+            />
+          }
+        >
           Ping
-        </button>
+        </Button>
       </div>
 
-      <div className="panel-pad grid gap-6 lg:grid-cols-[1fr_200px]">
-        <div>
-          <div className="mb-5 flex items-center gap-3">
-            <span className="relative flex h-2.5 w-2.5">
-              {status === "live" && (
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ background: statusColor }} />
-              )}
-              <span
-                className={`relative inline-flex h-2.5 w-2.5 rounded-full ${status === "checking" ? "animate-pulse" : status === "unreachable" ? "fx-flicker" : ""}`}
-                style={{ background: statusColor }}
-              />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_200px] lg:gap-6">
+        <div className="min-w-0">
+          <div className="mb-4 flex items-center gap-2.5">
+            <span className={cn("h-2.5 w-2.5 rounded-full", statusDotClass)} />
+            <span className="font-display text-lg font-semibold capitalize text-[#03122B] dark:text-[#F4EFE6]">
+              {status}
             </span>
-            <span className="font-display text-xl font-medium capitalize text-bone">{status}</span>
-            <span className="t-mono text-[9px] uppercase tracking-[0.2em] text-stone/60">
-              contextos backend
+            <span className="text-[12px] text-[#525B6C] dark:text-[#9E9487]">
+              ContextOS API
             </span>
           </div>
 
-          <div className="flex flex-col gap-2.5">
+          <div className="divide-y divide-[#03122B]/10 dark:divide-[#E2D1BD]/10">
             {rows.map((row) => (
-              <div key={row.label} className="kv-row">
-                <span className="kv-key">{row.label}</span>
-                <span className="kv-val">{row.value}</span>
+              <div
+                key={row.label}
+                className="flex items-baseline justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
+              >
+                <span className="text-[12.5px] text-[#525B6C] dark:text-[#9E9487]">
+                  {row.label}
+                </span>
+                <span className="min-w-0 break-all text-right font-mono text-[12px] text-[#03122B] tabular-nums dark:text-[#F4EFE6]">
+                  {row.value}
+                </span>
               </div>
             ))}
           </div>
         </div>
 
-        <aside className="side-fact">
-          <span className="side-fact-label">Round trip</span>
+        <aside className="flex min-w-0 flex-col justify-between gap-2 rounded-[12px] border border-[#03122B]/10 bg-[#F7F2EA] p-4 dark:border-[#E2D1BD]/10 dark:bg-[#051329]">
+          <span className="text-[12px] font-medium text-[#525B6C] dark:text-[#9E9487]">
+            Round trip
+          </span>
           <span
-            className="side-fact-value"
-            style={{ color: latency === null ? "var(--stone)" : latency < 120 ? "var(--moss)" : latency < 400 ? "var(--ember-hi)" : "var(--flare)" }}
+            className={cn(
+              "font-display text-[26px] font-semibold leading-none tabular-nums",
+              latencyColorClass
+            )}
           >
             {latency === null ? "—" : formatMs(latency)}
           </span>
-          <span className="side-fact-note">
+          <span className="text-[12px] leading-relaxed text-[#344156] dark:text-[#C8BFAE]">
             Measured on the last ping to the health endpoint.
           </span>
         </aside>

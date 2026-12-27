@@ -1,4 +1,4 @@
-import type {
+﻿import type {
   ConceptType,
   CortexDocumentState,
   CortexFilterMode,
@@ -73,26 +73,26 @@ export const STRENGTH_CATEGORIES: Record<
   strong: {
     label: "Strong",
     min: 0.7,
-    color: "#FF8A3D",
-    glow: "rgba(255, 138, 61, 0.55)",
+    color: "#1D4FFF",
+    glow: "rgba(29, 79, 255, 0.3)",
   },
   fading: {
     label: "Fading",
     min: 0.4,
-    color: "#B06F3A",
-    glow: "rgba(176, 111, 58, 0.35)",
+    color: "#B56900",
+    glow: "rgba(181, 105, 0, 0.28)",
   },
   critical: {
     label: "Critical",
     min: 0.1,
-    color: "#FF5C49",
-    glow: "rgba(255, 92, 73, 0.5)",
+    color: "#DC264A",
+    glow: "rgba(220, 38, 74, 0.3)",
   },
   forgotten: {
     label: "Forgotten",
     min: 0,
-    color: "#57504A",
-    glow: "rgba(87, 80, 74, 0.15)",
+    color: "#7A8699",
+    glow: "rgba(122, 134, 153, 0.18)",
   },
 };
 
@@ -114,13 +114,13 @@ export const CONCEPT_TYPES: Record<
   ConceptType,
   { label: string; color: string; priority: number }
 > = {
-  decision: { label: "Decision", color: "#FF8A3D", priority: 1 },
-  problem: { label: "Problem", color: "#FF5C49", priority: 2 },
-  fact: { label: "Fact", color: "#8FD8D2", priority: 3 },
-  code: { label: "Code", color: "#9DB98A", priority: 4 },
-  entity: { label: "Entity", color: "#F4D06F", priority: 5 },
-  event: { label: "Event", color: "#86B4E8", priority: 6 },
-  preference: { label: "Preference", color: "#E39AB8", priority: 7 },
+  decision: { label: "Decision", color: "#1D4FFF", priority: 1 },
+  problem: { label: "Problem", color: "#DC264A", priority: 2 },
+  fact: { label: "Fact", color: "#0C8F62", priority: 3 },
+  code: { label: "Code", color: "#5E8C00", priority: 4 },
+  entity: { label: "Entity", color: "#B56900", priority: 5 },
+  event: { label: "Event", color: "#0E7C9E", priority: 6 },
+  preference: { label: "Preference", color: "#7C3AED", priority: 7 },
 };
 
 export const CONCEPT_TYPE_ORDER: ConceptType[] = [
@@ -147,51 +147,50 @@ export const RELATIONSHIP_TYPES: Record<
   causes: {
     label: "Causes",
     inverseLabel: "Caused by",
-    symbol: "→",
+    symbol: "\u2192",
     directed: true,
     dash: [],
-    color: "rgba(255, 138, 61, 0.5)",
+    color: "rgba(29, 79, 255, 0.5)",
   },
   evolves_into: {
     label: "Evolves into",
     inverseLabel: "Evolved from",
-    symbol: "⇝",
+    symbol: "\u21A6",
     directed: true,
     dash: [8, 5],
-    color: "rgba(157, 185, 138, 0.5)",
+    color: "rgba(12, 143, 98, 0.5)",
   },
   replaces: {
     label: "Replaces",
     inverseLabel: "Replaced by",
-    symbol: "⇒",
+    symbol: "\u21C4",
     directed: true,
     dash: [3, 3],
-    color: "rgba(255, 92, 73, 0.45)",
+    color: "rgba(220, 38, 74, 0.48)",
   },
   part_of: {
     label: "Part of",
     inverseLabel: "Contains",
-    symbol: "⊂",
+    symbol: "\u2282",
     directed: true,
     dash: [12, 4, 2, 4],
-    color: "rgba(134, 180, 232, 0.45)",
+    color: "rgba(181, 105, 0, 0.48)",
   },
   requires: {
     label: "Requires",
     inverseLabel: "Required by",
-    symbol: "⊨",
+    symbol: "\u21E2",
     directed: true,
     dash: [2, 3],
-    color: "rgba(227, 154, 184, 0.45)",
+    color: "rgba(124, 58, 237, 0.46)",
   },
-  // FIX 4: was rgba(236, 229, 218, 0.16) — invisible on the void background.
   related_to: {
     label: "Related to",
     inverseLabel: "Related to",
-    symbol: "↔",
+    symbol: "\u2194",
     directed: false,
     dash: [2, 5],
-    color: "rgba(236, 229, 218, 0.38)",
+    color: "rgba(10, 18, 34, 0.34)",
   },
 };
 
@@ -208,4 +207,3 @@ export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 export const JOB_POLL_INTERVAL_MS = 3000;
 export const REMINDER_POLL_INTERVAL_MS = 60000;
 export const STATS_REFRESH_INTERVAL_MS = 30000;
-

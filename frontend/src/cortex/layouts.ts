@@ -5,14 +5,14 @@ import type { CortexLayoutMode, GraphEdge, GraphNode } from "./types";
 const TAU = Math.PI * 2;
 const GOLDEN = 2.399963229728653;
 const RING_LABELS = ["CORE", "FADING", "RIM"];
-const SLOT_GAP = 38;
-const CONCEPT_SLOT_GAP = 40;
+const SLOT_GAP = 28;
+const CONCEPT_SLOT_GAP = 24;
 
-const DESKTOP_DOC_WIDTH = 200;
-const DESKTOP_DOC_HEIGHT = 80;
-const MOBILE_DOC_WIDTH = 160;
-const MOBILE_DOC_HEIGHT = 64;
-const DEFAULT_CORE_RADIUS = 32;
+const DESKTOP_DOC_WIDTH = 288;
+const DESKTOP_DOC_HEIGHT = 88;
+const MOBILE_DOC_WIDTH = 236;
+const MOBILE_DOC_HEIGHT = 82;
+const DEFAULT_CORE_RADIUS = 38;
 
 function isMobileViewport(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
@@ -386,7 +386,7 @@ function coreLayout(nodes: GraphNode[]): void {
   const cloudRadius = new Map<string, number>();
   for (const [docKey, members] of conceptsByDoc.entries()) {
     const doc = docById.get(docKey);
-    cloudRadius.set(docKey, estimateCloudRadius(members, (doc?.radius ?? 60) + 34));
+    cloudRadius.set(docKey, estimateCloudRadius(members, (doc?.radius ?? 56) + 22));
   }
 
   // ---- documents grouped per domain ----
@@ -425,7 +425,7 @@ function coreLayout(nodes: GraphNode[]): void {
       return {
         doc,
         cloud: cloudRadius.get(doc.id) ?? 0,
-        orbit: hubR + 190 + (cloudRadius.get(doc.id) ?? 0),
+        orbit: hubR + 188 + (cloudRadius.get(doc.id) ?? 0) * 0.85,
         angle,
       };
     });
@@ -440,7 +440,7 @@ function coreLayout(nodes: GraphNode[]): void {
           (((weights[i] + weights[(i + 1) % slots.length]) / totalW) * TAU) / 2;
         const minOrbit = Math.min(a.orbit, b.orbit);
         const chord = 2 * minOrbit * Math.sin(Math.min(Math.PI, delta) / 2);
-        const need = a.cloud + b.cloud + 150;
+        const need = a.cloud + b.cloud + 135;
         if (chord < need) scale = Math.max(scale, need / Math.max(chord, 1));
       }
       scale = Math.min(scale, 3);
@@ -500,7 +500,7 @@ function coreLayout(nodes: GraphNode[]): void {
   for (const [docKey, members] of conceptsByDoc.entries()) {
     const doc = docById.get(docKey);
     if (!doc) continue;
-    packAroundCenter(doc.x, doc.y, doc.radius + 34, members, `island:${docKey}`);
+    packAroundCenter(doc.x, doc.y, doc.radius + 22, members, `island:${docKey}`);
   }
   if (orphans.length > 0) {
     packCluster(0, 680, orphans, "core-concepts");

@@ -35,15 +35,73 @@ import type {
 } from "./types";
 import { STORAGE_KEYS } from "./constants";
 
-const DEV_BYPASS_TOKEN =
-  (import.meta.env.VITE_DEV_BYPASS_TOKEN as string | undefined)?.trim() || null;
-
+const DEV_BYPASS_TOKEN = import.meta.env.DEV
+  ? (import.meta.env.VITE_DEV_BYPASS_TOKEN as string | undefined)?.trim() || null
+  : null;
 
 const BASE_URL =
   (import.meta.env.VITE_API_URL as string | undefined) ??
   "/api";
 
 export const UNAUTHORIZED_EVENT = "contextos:unauthorized";
+export const DEV_PREVIEW_EVENT = "contextos:dev-preview-change";
+const DEV_PREVIEW_STORAGE_KEY = "contextos.devPreview";
+
+export function isDevPreviewActive(): boolean {
+  if (!import.meta.env.DEV) return false;
+  if (
+    import.meta.env.VITE_DEV_PREVIEW === "true" ||
+    import.meta.env.VITE_DEV_BYPASS === "true"
+  ) {
+    return true;
+  }
+  if (typeof window === "undefined") return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("preview");
+    if (q === "1") {
+      sessionStorage.setItem(DEV_PREVIEW_STORAGE_KEY, "1");
+      return true;
+    }
+    if (q === "0") {
+      sessionStorage.removeItem(DEV_PREVIEW_STORAGE_KEY);
+      return false;
+    }
+    return sessionStorage.getItem(DEV_PREVIEW_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function enterDevPreview(): void {
+  if (!import.meta.env.DEV || typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(DEV_PREVIEW_STORAGE_KEY, "1");
+  } catch {
+    /* storage unavailable */
+  }
+  window.dispatchEvent(new CustomEvent(DEV_PREVIEW_EVENT));
+}
+
+export function exitDevPreview(): void {
+  if (!import.meta.env.DEV || typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(DEV_PREVIEW_STORAGE_KEY);
+    if (window.location.search) {
+      const params = new URLSearchParams(window.location.search);
+      const previewParam = params.get("preview");
+      if (previewParam === "1" || previewParam === "0") {
+        params.delete("preview");
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+        window.history.replaceState(window.history.state, "", nextUrl);
+      }
+    }
+  } catch {
+    /* storage or history unavailable */
+  }
+  window.dispatchEvent(new CustomEvent(DEV_PREVIEW_EVENT));
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -80,7 +138,7 @@ export function getToken(): string | null {
   return (
     sessionStorage.getItem(STORAGE_KEYS.token) ??
     localStorage.getItem(STORAGE_KEYS.token) ??
-    DEV_BYPASS_TOKEN
+    (import.meta.env.DEV ? DEV_BYPASS_TOKEN : null)
   );
 }
 
@@ -149,7 +207,7 @@ export function isTokenExpired(): boolean {
   const token = getToken();
   if (!token) return true;
 
-  if (DEV_BYPASS_TOKEN && token === DEV_BYPASS_TOKEN) {
+  if (import.meta.env.DEV && DEV_BYPASS_TOKEN && token === DEV_BYPASS_TOKEN) {
     return false;
   }
 
@@ -160,7 +218,7 @@ export function isTokenExpired(): boolean {
   }
 
   return expires <= Date.now() + 15000;
-} ``
+}
 
 interface RequestOptions {
   method?: string;
@@ -212,6 +270,11 @@ async function refreshSandboxSession(): Promise<boolean> {
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (import.meta.env.DEV && isDevPreviewActive()) {
+    const { handleMockRequest } = await import("./dev/mockPreview");
+    return handleMockRequest<T>(path, options);
+  }
+
   const {
     method = "GET",
     body,

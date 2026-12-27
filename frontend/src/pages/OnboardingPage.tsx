@@ -1,97 +1,141 @@
+import { motion, useReducedMotion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { useAuthContext } from "../auth/AuthProvider";
 import { useStats } from "../hooks/useStats";
+import { Icon } from "../components/shared/Icon";
+import { EASE_CINEMATIC } from "../components/shared/MotionPrimitives";
 import { ROUTES } from "../constants";
 
 const STEPS = [
   {
     number: "01",
+    icon: "upload" as const,
     title: "Feed the archive",
-    body: "Drop in a paper, notes, code, a book. One extraction pass turns it into living concepts — no re-reading, ever.",
-    action: "Open the archive",
+    body: "Drop in a paper, notes, code, or a book. One extraction pass turns it into living concepts—no rereading ever.",
+    action: "Open Archive",
     to: ROUTES.archive,
+    accent: "text-ember border-ember/25 bg-ember-faint",
   },
   {
     number: "02",
+    icon: "dive" as const,
     title: "Ask a question",
-    body: "Start a dive. Relevant memories ignite, join the conversation, and get stronger every time they're used.",
-    action: "Start a dive",
+    body: "Start a Dive. Relevant memories ignite, join the conversation with cited traces, and strengthen every time they are used.",
+    action: "Start a Dive",
     to: ROUTES.dive,
+    accent: "text-mineral border-mineral/25 bg-mineral/10",
   },
   {
     number: "03",
+    icon: "cortex" as const,
     title: "Watch it live",
-    body: "Every memory is a node. Strong ones glow, unused ones fade — and the graph will tell you before something slips away.",
-    action: "Enter the cortex",
+    body: "Every memory is a node on the Cortex map. Strong ones stay bright, idle ones cool—and alerts catch important drift early.",
+    action: "Enter Cortex",
     to: ROUTES.cortex,
+    accent: "text-moss border-moss/25 bg-moss/10",
   },
 ];
 
 export function OnboardingPage() {
   const { user } = useAuthContext();
   const { stats } = useStats(false);
+  const reduced = useReducedMotion();
   const alive = (stats?.totalBuckets ?? 0) > 0;
   const firstName = (user?.displayName ?? "friend").split(" ")[0];
 
   return (
-    <div className="page">
-      <div className="page-narrow max-w-3xl">
-        <header className="page-head">
-          <p className="kicker">Ignition sequence</p>
-          <h1 className="page-title">
-            Welcome, <em>{firstName}.</em>
-          </h1>
-          <p className="page-sub">
-            Three moves and your second brain is breathing. Extraction happens once —{" "}
-            <b>retrieval happens forever.</b>
+    <div className="h-full overflow-y-auto px-5 pb-[calc(88px+env(safe-area-inset-bottom))] pt-20 sm:px-8 lg:px-12 lg:pb-16 lg:pt-24">
+      <div className="mx-auto max-w-[1040px]">
+        <motion.header
+          initial={reduced ? false : { opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: EASE_CINEMATIC }}
+          className="max-w-2xl"
+        >
+          <p className="font-mono text-[12px] font-medium  tracking-[0.01em] text-ember">
+            Ignition sequence
           </p>
-        </header>
+          <h1 className="mt-3 font-display text-[clamp(2.1rem,4vw,3.3rem)] font-bold leading-[1.06] tracking-[-0.03em] text-bone">
+            Welcome, <span className="text-ember">{firstName}.</span>
+          </h1>
+          <p className="mt-4 text-[16px] leading-relaxed text-stone">
+            Three steps bring your second brain online. Extraction happens once—
+            <strong className="font-semibold text-bone">recall happens forever.</strong>
+          </p>
+        </motion.header>
 
-        <ol className="relative flex flex-col gap-10 pl-2">
-          <span
-            className="absolute bottom-6 left-[27px] top-6 w-px"
-            style={{
-              background:
-                "linear-gradient(180deg, rgba(255, 138, 61, 0.5), rgba(255, 138, 61, 0.08))",
-            }}
-          />
+        {/* Desktop 3-column architectural bento / Mobile clean vertical stack */}
+        <div className="mt-10 grid grid-cols-1 gap-4 lg:grid-cols-3">
           {STEPS.map((step, index) => (
-            <li
+            <motion.article
               key={step.number}
-              className="fx-rise relative flex gap-7"
-              style={{ "--rise-delay": `${0.1 + index * 0.12}s` } as React.CSSProperties}
+              initial={reduced ? false : { opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.52,
+                delay: 0.08 + index * 0.07,
+                ease: EASE_CINEMATIC,
+              }}
+              className="flex flex-col justify-between rounded-3xl border border-line-strong bg-coal/90 p-6 shadow-soft transition-all duration-200 hover:-translate-y-1 hover:shadow-lift"
             >
-              <span className="relative z-10 flex h-12 w-12 flex-none items-center justify-center rounded-2xl border border-ember/40 bg-coal font-display text-lg font-medium text-ember-hi shadow-ember">
-                {step.number}
-              </span>
-              <div className="flex flex-1 flex-col items-start gap-3 pt-1">
-                <h2 className="font-display text-2xl font-medium text-bone">{step.title}</h2>
-                <p className="max-w-md text-[14.5px] font-light leading-relaxed text-stone">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`grid h-12 w-12 place-items-center rounded-2xl border ${step.accent}`}
+                  >
+                    <Icon name={step.icon} size={20} />
+                  </span>
+                  <span className="font-mono text-[12px] font-semibold tabular-nums text-faint">
+                    {step.number}
+                  </span>
+                </div>
+
+                <h2 className="mt-6 font-display text-[22px] font-semibold tracking-[-0.02em] text-bone">
+                  {step.title}
+                </h2>
+                <p className="mt-2.5 text-[14.5px] leading-relaxed text-stone">
                   {step.body}
                 </p>
-                <Link to={step.to} className="btn btn-ghost btn-sm">
-                  {step.action}
-                </Link>
               </div>
-            </li>
+
+              <Link
+                to={step.to}
+                className="mt-7 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line-strong bg-soot px-4 text-[13.5px] font-medium text-bone transition-colors hover:border-ember/35 hover:bg-bark"
+              >
+                {step.action}
+                <Icon name="chevron" size={14} className="-rotate-90" />
+              </Link>
+            </motion.article>
           ))}
-        </ol>
+        </div>
 
         {alive && stats && (
-          <div className="fx-rise panel mt-12 flex flex-wrap items-center gap-5 px-6 py-5" style={{ "--rise-delay": "0.5s" } as React.CSSProperties}>
-            <span className="relative flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ember opacity-60" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-ember shadow-ember" />
-            </span>
-            <p className="flex-1 text-[14px] font-light text-bone">
-              Your graph is already alive —{" "}
-              <b className="font-medium text-ember-hi">{stats.totalBuckets} memories</b>,{" "}
-              {stats.strongCount} strong, {stats.totalRelationships} connections.
-            </p>
-            <Link to={ROUTES.cortex} className="btn btn-primary btn-sm">
-              See it breathe
+          <motion.div
+            initial={reduced ? false : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.3, ease: EASE_CINEMATIC }}
+            className="mt-6 flex flex-col items-start justify-between gap-4 rounded-3xl border border-ember/25 bg-coal/95 p-6 shadow-soft sm:flex-row sm:items-center"
+          >
+            <div className="flex items-center gap-4">
+              <span className="relative flex h-3 w-3 flex-none">
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-ember" />
+              </span>
+              <p className="text-[14.5px] text-bone">
+                Your graph is already alive with{" "}
+                <strong className="font-semibold text-ember tabular-nums">
+                  {stats.totalBuckets} memories
+                </strong>
+                , {stats.strongCount} strong, and {stats.totalRelationships} connections.
+              </p>
+            </div>
+            <Link
+              to={ROUTES.cortex}
+              className="inline-flex h-11 flex-none items-center gap-2 rounded-xl bg-ember px-5 text-[13.5px] font-semibold text-on-accent shadow-soft transition-colors hover:bg-ember-hi"
+            >
+              Open Cortex
+              <Icon name="cortex" size={15} />
             </Link>
-          </div>
+          </motion.div>
         )}
       </div>
     </div>

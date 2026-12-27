@@ -28,7 +28,7 @@ export type IconName =
   | "upload"
   | "user";
 
-const ACC: CSSProperties = { fill: "var(--ember)", stroke: "none" };
+const ACC: CSSProperties = { fill: "currentColor", stroke: "none", opacity: 0.72 };
 
 const ICONS: Record<IconName, ReactNode> = {
   archive: (

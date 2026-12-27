@@ -1,4 +1,5 @@
 import type { GraphEdge, GraphNode, Signal } from "./types";
+import { getThemePalette } from "../styles/themePalette";
 
 let signalCounter = 0;
 let ambientCounter = 0;
@@ -26,20 +27,19 @@ export interface AmbientParticle {
   pulseSpeed: number;
 }
 
-const AMBIENT_COLORS = ["#C4EFEB", "#FFB15C", "#FF8A3D", "#C4EFEB", "#C4EFEB"];
-const CORE_COLORS = ["#FFB15C", "#FF8A3D", "#FFE6A8"];
-const BRIDGE_COLORS = ["#C4EFEB", "#8FD8D2", "#EAFBF9"];
-const FLOAT_COLORS = [
-  "#FF8A3D",
-  "#FFB15C",
-  "#C4EFEB",
-  "#8FD8D2",
-  "#FFE6A8",
-  "#E39AB8",
-];
 const MAX_AMBIENT = 64;
 const TRAIL_LENGTH = 5;
 const BOOST_TRAIL_LENGTH = 10;
+
+function getSignalPalettes() {
+  const t = getThemePalette();
+  return {
+    ambient: [t.accent2, t.accentHi, t.accent, t.accent2Hi],
+    core: [t.accent, t.accentHi, t.accent2Hi],
+    bridge: [t.accent2Hi, t.accent2, t.success],
+    float: [t.accent, t.accentHi, t.accent2, t.accent2Hi, t.success, t.warn],
+  };
+}
 
 export class SignalSystem {
   signals: Signal[] = [];
@@ -62,17 +62,18 @@ export class SignalSystem {
   }
 
   private defaultColor(edge: GraphEdge): string {
+    const p = getSignalPalettes();
     const edgeWithKind = edge as { edgeKind?: string; crossDocument?: boolean };
     if (edgeWithKind.edgeKind === "core-document") {
-      return CORE_COLORS[Math.floor(Math.random() * CORE_COLORS.length)];
+      return p.core[Math.floor(Math.random() * p.core.length)];
     }
     if (
       edgeWithKind.edgeKind === "document-bridge" ||
       edgeWithKind.crossDocument === true
     ) {
-      return BRIDGE_COLORS[Math.floor(Math.random() * BRIDGE_COLORS.length)];
+      return p.bridge[Math.floor(Math.random() * p.bridge.length)];
     }
-    return AMBIENT_COLORS[Math.floor(Math.random() * AMBIENT_COLORS.length)];
+    return p.ambient[Math.floor(Math.random() * p.ambient.length)];
   }
 
   spawn(edgeId: string, options: SignalSpawnOptions = {}): void {
@@ -122,10 +123,10 @@ export class SignalSystem {
     spread: number
   ): void {
     if (this.ambientParticles.length >= MAX_AMBIENT) return;
+    const colors = getSignalPalettes().float;
     const toSpawn = Math.min(count, MAX_AMBIENT - this.ambientParticles.length);
     for (let i = 0; i < toSpawn; i++) {
-      const color =
-        FLOAT_COLORS[Math.floor(Math.random() * FLOAT_COLORS.length)];
+      const color = colors[Math.floor(Math.random() * colors.length)];
       const angle = Math.random() * Math.PI * 2;
       const dist = Math.random() * spread;
       const speed = 8 + Math.random() * 18;
@@ -136,9 +137,9 @@ export class SignalSystem {
         y: centerY + Math.sin(angle) * dist,
         vx: Math.cos(driftAngle) * speed,
         vy: Math.sin(driftAngle) * speed,
-        size: 1.2 + Math.random() * 2.6,
+        size: 1.2 + Math.random() * 2.4,
         alpha: 0,
-        maxAlpha: 0.28 + Math.random() * 0.5,
+        maxAlpha: 0.24 + Math.random() * 0.42,
         color,
         life: 0,
         maxLife: 5 + Math.random() * 7,

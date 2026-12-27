@@ -1,28 +1,27 @@
 import { useEffect, useRef } from "react";
-import { CONCEPT_TYPES } from "../../constants";
+import {
+  getThemePalette,
+  subscribeThemeChange,
+  type ThemePalette,
+} from "../../styles/themePalette";
 
 interface MiniNode {
   nx: number;
   ny: number;
   r: number;
-  color: string;
-  phase: number;
+  label: string;
+  accent?: boolean;
 }
 
-interface MiniPulse {
-  node: number;
-  t: number;
-}
-
-const PALETTE = Object.values(CONCEPT_TYPES).map((type) => type.color);
-
-const NODES_INIT: Array<{ nx: number; ny: number; r: number; ci: number }> = [
-  { nx: 0.5, ny: 0.5, r: 13, ci: 0 },
-  { nx: 0.22, ny: 0.28, r: 9, ci: 2 },
-  { nx: 0.8, ny: 0.3, r: 10, ci: 1 },
-  { nx: 0.28, ny: 0.76, r: 8, ci: 3 },
-  { nx: 0.76, ny: 0.74, r: 9, ci: 4 },
-  { nx: 0.5, ny: 0.14, r: 7, ci: 5 },
+const NODES_INIT: MiniNode[] = [
+  { nx: 0.5, ny: 0.5, r: 8, label: "Context Core", accent: true },
+  { nx: 0.2, ny: 0.28, r: 5, label: "Cache LRU" },
+  { nx: 0.78, ny: 0.26, r: 5.5, label: "Vector Index" },
+  { nx: 0.26, ny: 0.76, r: 4.5, label: "Orders API" },
+  { nx: 0.76, ny: 0.74, r: 5, label: "Decay Curve", accent: true },
+  { nx: 0.5, ny: 0.14, r: 4, label: "CockroachDB" },
+  { nx: 0.87, ny: 0.52, r: 4, label: "Prompt Budget" },
+  { nx: 0.12, ny: 0.54, r: 4, label: "GRPO Notes" },
 ];
 
 const EDGES: Array<[number, number]> = [
@@ -32,12 +31,21 @@ const EDGES: Array<[number, number]> = [
   [0, 4],
   [0, 5],
   [1, 5],
-  [2, 4],
+  [2, 5],
+  [2, 6],
+  [4, 6],
+  [3, 7],
+  [0, 7],
+  [1, 3],
 ];
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 
+/**
+ * Architectural monochrome + brass draggable constellation map.
+ * Flat drafted rings and crisp labels instead of glossy rainbow spheres.
+ */
 export function MiniGraph() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -46,96 +54,123 @@ export function MiniGraph() {
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
     if (!canvas || !wrap) return;
-
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    canvas.style.touchAction = "none";
-
+    let theme: ThemePalette = getThemePalette();
     let W = 1;
     let H = 1;
     let dpr = 1;
-    let drag = -1;
-    let moved = false;
-    let visible = true;
     let raf = 0;
+    let drag = -1;
+    let hover = -1;
+    let moved = false;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
 
-    const nodes: MiniNode[] = NODES_INIT.map((node) => ({
-      nx: node.nx,
-      ny: node.ny,
-      r: node.r,
-      color: PALETTE[node.ci % PALETTE.length],
-      phase: Math.random() * Math.PI * 2,
-    }));
+    const nodes: MiniNode[] = NODES_INIT.map((n) => ({ ...n }));
+    const toCanvas = (nx: number, ny: number) => ({ x: nx * W, y: ny * H });
 
-    const pulses: MiniPulse[] = [];
+    const hit = (x: number, y: number) => {
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        const p = toCanvas(nodes[i].nx, nodes[i].ny);
+        if (Math.hypot(x - p.x, y - p.y) <= nodes[i].r + 16) return i;
+      }
+      return -1;
+    };
 
-    const px = (node: MiniNode) => node.nx * W;
-    const py = (node: MiniNode) => node.ny * H;
+    const localXY = (event: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
 
-    const draw = (time: number) => {
+    const draw = () => {
+      const isDark = theme.mode === "dark";
+      const ink = isDark ? "244, 239, 230" : "3, 18, 43";
+      const brass = isDark ? "200, 169, 126" : "140, 109, 63";
+      const surface = isDark ? "#07172E" : "#EFE7DA";
+
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
 
+      // Subtle concentric drafting arcs
+      ctx.strokeStyle = `rgba(${ink}, 0.09)`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(W * 0.5, H * 0.5, W * 0.36, H * 0.33, -0.18, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.setLineDash([2, 6]);
+      ctx.beginPath();
+      ctx.ellipse(W * 0.5, H * 0.5, W * 0.21, H * 0.2, 0.22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const activeIdx = drag >= 0 ? drag : hover >= 0 ? hover : 0;
+
+      // Clean straight architectural edges
       for (const [a, b] of EDGES) {
-        ctx.strokeStyle = "rgba(236, 229, 218, 0.12)";
-        ctx.lineWidth = 1;
+        const p = toCanvas(nodes[a].nx, nodes[a].ny);
+        const q = toCanvas(nodes[b].nx, nodes[b].ny);
+        const hot = a === activeIdx || b === activeIdx;
+        ctx.strokeStyle = hot ? `rgba(${brass}, 0.78)` : `rgba(${ink}, 0.16)`;
+        ctx.lineWidth = hot ? 1.4 : 0.9;
         ctx.beginPath();
-        ctx.moveTo(px(nodes[a]), py(nodes[a]));
-        ctx.lineTo(px(nodes[b]), py(nodes[b]));
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(q.x, q.y);
         ctx.stroke();
       }
 
-      for (let i = pulses.length - 1; i >= 0; i--) {
-        const pulse = pulses[i];
-        pulse.t += 0.022;
-        if (pulse.t > 1) {
-          pulses.splice(i, 1);
-          continue;
-        }
-        const node = nodes[pulse.node];
-        const x = px(node);
-        const y = py(node);
-        ctx.beginPath();
-        ctx.arc(x, y, node.r + pulse.t * 34, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(255, 177, 92, ${0.6 * (1 - pulse.t)})`;
-        ctx.lineWidth = 2 * (1 - pulse.t) + 0.5;
-        ctx.stroke();
-      }
+      // Flat coordinate nodes with subtle labels
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const compact = W < 360;
 
       for (let i = 0; i < nodes.length; i++) {
-        const node = nodes[i];
-        const breathe = reduced ? 1 : 1 + 0.06 * Math.sin(time * 0.0016 + node.phase);
-        const r = node.r * breathe * (i === drag ? 1.18 : 1);
-        const x = px(node);
-        const y = py(node);
+        const n = nodes[i];
+        const p = toCanvas(n.nx, n.ny);
+        const isActive = i === activeIdx;
+        const linked = EDGES.some(
+          ([a, b]) => (a === activeIdx && b === i) || (b === activeIdx && a === i)
+        );
 
-        const glow = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 3);
-        glow.addColorStop(0, node.color);
-        glow.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.globalAlpha = 0.32;
-        ctx.fillStyle = glow;
+        // Outer ring
         ctx.beginPath();
-        ctx.arc(x, y, r * 3, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, n.r + (isActive ? 6 : 3.5), 0, Math.PI * 2);
+        ctx.fillStyle = surface;
         ctx.fill();
-        ctx.globalAlpha = 1;
-
-        const core = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
-        core.addColorStop(0, "#FFF1CC");
-        core.addColorStop(1, node.color);
-        ctx.fillStyle = core;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = i === drag ? "rgba(236,229,218,0.9)" : "rgba(236,229,218,0.25)";
-        ctx.lineWidth = i === drag ? 1.6 : 1;
+        ctx.strokeStyle =
+          isActive || n.accent
+            ? `rgba(${brass}, ${isActive ? 0.95 : 0.55})`
+            : `rgba(${ink}, ${linked ? 0.45 : 0.22})`;
+        ctx.lineWidth = isActive ? 1.4 : 1;
         ctx.stroke();
+
+        // Inner flat dot
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, n.r * 0.62, 0, Math.PI * 2);
+        ctx.fillStyle =
+          isActive || n.accent
+            ? `rgba(${brass}, 0.95)`
+            : `rgba(${ink}, ${linked ? 0.85 : 0.45})`;
+        ctx.fill();
+
+        if (!compact || isActive || i === 0) {
+          ctx.font = `${isActive ? 600 : 500} 11px "DM Sans", system-ui, sans-serif`;
+          ctx.fillStyle = isActive ? `rgba(${ink}, 0.96)` : `rgba(${ink}, 0.58)`;
+          const offsetY = n.ny > 0.72 ? -(n.r + 16) : n.r + 16;
+          ctx.fillText(n.label, p.x, p.y + offsetY);
+        }
       }
     };
 
-    const renderStatic = () => draw(0);
+    const schedule = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        draw();
+      });
+    };
 
     const resize = () => {
       const rect = wrap.getBoundingClientRect();
@@ -144,112 +179,97 @@ export function MiniGraph() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
-      if (reduced) renderStatic();
-    };
-
-    const localXY = (event: PointerEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      return {
-        x: event.clientX - rect.left,
-        y: event.clientY - rect.top,
-      };
-    };
-
-    const hit = (x: number, y: number) => {
-      let best = -1;
-      let bestDistance = Infinity;
-      for (let i = 0; i < nodes.length; i++) {
-        const distance = Math.hypot(px(nodes[i]) - x, py(nodes[i]) - y);
-        const threshold = nodes[i].r + 16;
-        if (distance < threshold && distance < bestDistance) {
-          bestDistance = distance;
-          best = i;
-        }
-      }
-      return best;
+      draw();
     };
 
     const onDown = (event: PointerEvent) => {
-      canvas.setPointerCapture(event.pointerId);
       const { x, y } = localXY(event);
-      moved = false;
       const target = hit(x, y);
       if (target >= 0) {
         drag = target;
+        moved = false;
+        const p = toCanvas(nodes[target].nx, nodes[target].ny);
+        dragOffsetX = x - p.x;
+        dragOffsetY = y - p.y;
+        canvas.setPointerCapture(event.pointerId);
         canvas.style.cursor = "grabbing";
-        if (reduced) renderStatic();
+        schedule();
       }
     };
 
     const onMove = (event: PointerEvent) => {
       const { x, y } = localXY(event);
       if (drag >= 0) {
-        nodes[drag].nx = clamp(x / W, 0.05, 0.95);
-        nodes[drag].ny = clamp(y / H, 0.07, 0.93);
+        nodes[drag].nx = clamp((x - dragOffsetX) / W, 0.08, 0.92);
+        nodes[drag].ny = clamp((y - dragOffsetY) / H, 0.1, 0.9);
         moved = true;
-        if (reduced) renderStatic();
-      } else {
-        canvas.style.cursor = hit(x, y) >= 0 ? "grab" : "default";
+        schedule();
+        return;
+      }
+      const target = hit(x, y);
+      if (target !== hover) {
+        hover = target;
+        canvas.style.cursor = target >= 0 ? "grab" : "default";
+        schedule();
       }
     };
 
-    const onUp = () => {
+    const onUp = (event: PointerEvent) => {
       if (drag >= 0) {
-        if (!moved && !reduced) {
-          pulses.push({ node: drag, t: 0 });
+        if (!moved) {
+          nodes[drag].nx = clamp(nodes[drag].nx + 0.025, 0.08, 0.92);
+          moved = true;
         }
         drag = -1;
         canvas.style.cursor = "grab";
-        if (reduced) renderStatic();
+        if (canvas.hasPointerCapture(event.pointerId)) {
+          canvas.releasePointerCapture(event.pointerId);
+        }
+        schedule();
       }
     };
 
-    const loop = (now: number) => {
-      if (visible && !document.hidden) {
-        draw(now);
+    const onLeave = () => {
+      if (drag < 0 && hover !== -1) {
+        hover = -1;
+        schedule();
       }
-      raf = requestAnimationFrame(loop);
     };
 
-    resize();
-
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(wrap);
-
-    const intersectionObserver = new IntersectionObserver((entries) => {
-      visible = entries[0]?.isIntersecting ?? true;
+    const unsub = subscribeThemeChange((_, nextPalette) => {
+      theme = nextPalette;
+      schedule();
     });
-    intersectionObserver.observe(wrap);
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+    resize();
 
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
     canvas.addEventListener("pointercancel", onUp);
-
-    if (!reduced) {
-      raf = requestAnimationFrame(loop);
-    } else {
-      renderStatic();
-    }
+    canvas.addEventListener("pointerleave", onLeave);
 
     return () => {
-      cancelAnimationFrame(raf);
-      resizeObserver.disconnect();
-      intersectionObserver.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+      unsub();
+      ro.disconnect();
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
+      canvas.removeEventListener("pointerleave", onLeave);
     };
   }, []);
 
   return (
-    <div ref={wrapRef} className="mini-orbit">
+    <div ref={wrapRef} className="lp-constellation">
       <canvas
         ref={canvasRef}
-        aria-label="Interactive memory graph. Drag a node to move it, tap a node to send a pulse."
+        aria-label="Interactive architectural memory graph. Drag any node to reposition."
       />
-      <span className="mini-orbit-hint">drag nodes · tap to pulse</span>
+      <span className="lp-constellation-hint">Drag nodes to reposition</span>
     </div>
   );
 }

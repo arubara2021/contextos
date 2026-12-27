@@ -1,32 +1,23 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthContext } from "./AuthProvider";
+import { enterDevPreview, exitDevPreview } from "../api";
 import { ROUTES } from "../constants";
 import { AuthLayout } from "../components/auth/AuthLayout";
 import { AuthBrandScene } from "../components/auth/AuthBrandScene";
 import { AuthFormPanel } from "../components/auth/AuthFormPanel";
 import { AuthField } from "../components/auth/AuthField";
 import { AuthPasswordField } from "../components/auth/AuthPasswordField";
-
-const STRENGTH_LABELS = ["", "Weak", "Fair", "Good", "Strong", "Vault-grade"];
-
-function scorePassword(password: string): number {
-  let score = 0;
-
-  if (password.length >= 8) score += 1;
-  if (/[A-Z]/.test(password)) score += 1;
-  if (/[a-z]/.test(password)) score += 1;
-  if (/[0-9]/.test(password)) score += 1;
-  if (/[^A-Za-z0-9]/.test(password)) score += 1;
-
-  return score;
-}
+import { AuthStrengthMeter } from "../components/auth/AuthStrengthMeter";
+import { AuthLegalConsent } from "../components/auth/AuthLegalConsent";
+import { Button } from "../components/shared/Button";
 
 export function SignupPage() {
   const { register, isAuthenticated, authenticating, error, clearError } =
     useAuthContext();
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -35,35 +26,29 @@ export function SignupPage() {
   const [terms, setTerms] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const score = scorePassword(password);
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const params = new URLSearchParams(location.search);
+    const q = params.get("preview");
+    if (q === "1") {
+      enterDevPreview();
+      navigate(ROUTES.cortex, { replace: true });
+    } else if (q === "0") {
+      exitDevPreview();
+    }
+  }, [location.search, navigate]);
 
-  const requirements = [
-    {
-      label: "8+ characters",
-      ok: password.length >= 8,
-    },
-    {
-      label: "Uppercase",
-      ok: /[A-Z]/.test(password),
-    },
-    {
-      label: "Lowercase",
-      ok: /[a-z]/.test(password),
-    },
-    {
-      label: "Number",
-      ok: /[0-9]/.test(password),
-    },
-  ];
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate(ROUTES.cortex, { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
 
   const clearFieldError = (key: string) => {
     if (fieldErrors[key]) {
       setFieldErrors((current) => ({ ...current, [key]: "" }));
     }
-
-    if (error) {
-      clearError();
-    }
+    if (error) clearError();
   };
 
   const validate = () => {
@@ -102,10 +87,7 @@ export function SignupPage() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     clearError();
-
-    if (!validate()) {
-      return;
-    }
+    if (!validate()) return;
 
     try {
       await register(email.trim(), password, displayName.trim());
@@ -113,6 +95,12 @@ export function SignupPage() {
     } catch {
       return;
     }
+  };
+
+  const handleDevPreview = () => {
+    if (!import.meta.env.DEV) return;
+    enterDevPreview();
+    navigate(ROUTES.cortex, { replace: true });
   };
 
   if (isAuthenticated) {
@@ -123,71 +111,68 @@ export function SignupPage() {
     <AuthLayout
       brand={
         <AuthBrandScene
-          kicker="Persistent memory for AI"
-          title={
-            <>
-              Start{" "}
-              <em className="font-normal italic text-ember-hi">
-                remembering
-              </em>{" "}
-              everything.
-            </>
-          }
-          subtitle="One account. Every document, every conversation — distilled into a knowledge graph that strengthens with use and fades with neglect."
-          chips={["7 concept types", "6 relationship edges", "1 living graph"]}
+          title="Start remembering everything."
+          subtitle="One account distills every document and conversation into a living graph that strengthens with recall and fades honestly."
+          facts={[
+            { value: "7 types", label: "Concept nodes" },
+            { value: "6 edges", label: "Semantic links" },
+            { value: "1 graph", label: "Living archive" },
+          ]}
         />
       }
     >
       <AuthFormPanel
-        kicker="Create account"
-        title={
-          <>
-            Begin{" "}
-            <em className="font-normal italic text-ember-hi">remembering.</em>
-          </>
-        }
-        subtitle="Thirty seconds. Your future self says thanks."
+        mode="signup"
+        title="Begin remembering."
+        subtitle="Create your workspace in under a minute."
       >
-        <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5" noValidate>
           {error && (
             <div
-              className="fx-rise rounded-2xl border border-flare/40 bg-flare/10 px-4 py-3 text-[13px] text-flare"
+              className="rounded-[11px] border border-[#B4233C]/35 bg-[#B4233C]/10 px-3.5 py-2.5 text-[13px] font-medium text-[#8F192E] dark:border-[#F28496]/35 dark:bg-[#F28496]/10 dark:text-[#FFD1D9]"
               role="alert"
             >
               {error}
             </div>
           )}
 
-          <AuthField
-            label="Name"
-            type="text"
-            autoComplete="name"
-            placeholder="Ada Lovelace"
-            value={displayName}
-            onChange={(event) => {
-              setDisplayName(event.target.value);
-              clearFieldError("displayName");
-            }}
-            error={fieldErrors.displayName}
-          />
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+            <AuthField
+              label="Name"
+              type="text"
+              autoComplete="name"
+              enterKeyHint="next"
+              placeholder="Ada Lovelace"
+              value={displayName}
+              onChange={(event) => {
+                setDisplayName(event.target.value);
+                clearFieldError("displayName");
+              }}
+              error={fieldErrors.displayName}
+            />
 
-          <AuthField
-            label="Email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            placeholder="you@archive.dev"
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              clearFieldError("email");
-            }}
-            error={fieldErrors.email}
-          />
+            <AuthField
+              label="Email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              enterKeyHint="next"
+              placeholder="you@archive.dev"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                clearFieldError("email");
+              }}
+              error={fieldErrors.email}
+            />
+          </div>
 
           <AuthPasswordField
             label="Password"
             autoComplete="new-password"
+            enterKeyHint="next"
             placeholder="Create a strong password"
             value={password}
             onChange={(event) => {
@@ -197,62 +182,12 @@ export function SignupPage() {
             error={fieldErrors.password}
           />
 
-          {password.length > 0 && (
-            <div className="fx-rise rounded-2xl border border-line bg-coal/50 p-3.5">
-              <div className="flex items-center justify-between gap-3">
-                <span className="font-mono text-[8.5px] uppercase tracking-[0.22em] text-stone/60">
-                  Strength
-                </span>
-                <span
-                  className={`font-mono text-[9px] uppercase tracking-[0.18em] ${
-                    score <= 2
-                      ? "text-flare"
-                      : score === 3
-                        ? "text-ember-hi"
-                        : "text-mineral"
-                  }`}
-                >
-                  {STRENGTH_LABELS[score]}
-                </span>
-              </div>
-
-              <div className="mt-2.5 flex gap-1.5">
-                {[1, 2, 3, 4, 5].map((step) => (
-                  <span
-                    key={step}
-                    className="h-1.5 flex-1 rounded-full"
-                    style={{
-                      background:
-                        score >= step
-                          ? score <= 2
-                            ? "var(--flare)"
-                            : score === 3
-                              ? "var(--ember)"
-                              : "var(--mineral)"
-                          : "var(--bark)",
-                    }}
-                  />
-                ))}
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-                {requirements.map((requirement) => (
-                  <span
-                    key={requirement.label}
-                    className={`font-mono text-[8.5px] uppercase tracking-[0.16em] ${
-                      requirement.ok ? "text-mineral" : "text-stone/50"
-                    }`}
-                  >
-                    {requirement.ok ? "✓" : "•"} {requirement.label}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
+          {password.length > 0 && <AuthStrengthMeter password={password} />}
 
           <AuthPasswordField
             label="Confirm password"
             autoComplete="new-password"
+            enterKeyHint="done"
             placeholder="Repeat your password"
             value={confirmPassword}
             onChange={(event) => {
@@ -262,51 +197,35 @@ export function SignupPage() {
             error={fieldErrors.confirmPassword}
           />
 
-          <div className="field mb-0">
+          <AuthLegalConsent
+            checked={terms}
+            onChange={(nextChecked) => {
+              setTerms(nextChecked);
+              clearFieldError("terms");
+            }}
+            error={fieldErrors.terms}
+          />
+
+          <Button
+            type="submit"
+            variant="primary"
+            block
+            loading={authenticating}
+            className="mt-1 h-[44px] w-full rounded-[11px] text-[14px]"
+          >
+            {authenticating ? "Creating your archive…" : "Create my archive"}
+          </Button>
+
+          {import.meta.env.DEV && (
             <button
               type="button"
-              className={`checkbox-row ${terms ? "checked" : ""}`}
-              onClick={() => {
-                setTerms((value) => !value);
-                clearFieldError("terms");
-              }}
-              role="checkbox"
-              aria-checked={terms}
+              onClick={handleDevPreview}
+              className="flex h-[40px] w-full items-center justify-center gap-2 rounded-[11px] border border-[#8C652D]/30 bg-[#8C652D]/10 text-[13px] font-medium text-[#6B4B1F] transition-colors hover:bg-[#8C652D]/15 active:scale-[0.985] dark:border-[#C8A97E]/30 dark:bg-[#C8A97E]/15 dark:text-[#F4EFE6] dark:hover:bg-[#C8A97E]/20"
             >
-              <span className="checkbox">{terms ? "✓" : ""}</span>
-              <span>I agree to the ContextOS Terms and Privacy Policy.</span>
+              <span className="h-1.5 w-1.5 rounded-full bg-[#8C652D] dark:bg-[#C8A97E]" />
+              Explore local preview
             </button>
-
-            {fieldErrors.terms && (
-              <span className="field-error fx-rise mt-2">
-                {fieldErrors.terms}
-              </span>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            className="btn btn-primary h-[52px] w-full rounded-2xl text-[15px]"
-            disabled={authenticating}
-          >
-            {authenticating ? (
-              <span className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 animate-ping rounded-full bg-current" />
-                Igniting your archive…
-              </span>
-            ) : (
-              "Ignite my archive"
-            )}
-          </button>
-
-          <div className="form-divider">Already here</div>
-
-          <Link
-            to={ROUTES.login}
-            className="btn btn-ghost h-[48px] w-full rounded-2xl"
-          >
-            Sign in instead
-          </Link>
+          )}
         </form>
       </AuthFormPanel>
     </AuthLayout>
