@@ -27,29 +27,18 @@ export function AuthField({
       ? `${inputId}-hint`
       : undefined;
 
+  const messageKey = error ? "error" : hint ? "hint" : null;
+
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <label
-        className="text-[12.5px] font-medium text-[#344156] dark:text-[#C8BFAE]"
-        htmlFor={inputId}
-      >
+    <div className="auth-field">
+      <label className="auth-label" htmlFor={inputId}>
         {label}
       </label>
 
-      <div
-        className={cn(
-          "relative overflow-hidden rounded-[11px] border bg-[#F7F2EA] transition-[border-color,box-shadow,background-color] duration-150 ease-out-expo dark:bg-[#051329]",
-          error
-            ? "border-[#B4233C]/65 ring-2 ring-[#B4233C]/15 dark:border-[#F28496]/65 dark:ring-[#F28496]/15"
-            : "border-[#03122B]/15 hover:border-[#03122B]/30 focus-within:border-[#8C652D]/70 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#8C652D]/15 dark:border-[#E2D1BD]/15 dark:hover:border-[#E2D1BD]/30 dark:focus-within:border-[#C8A97E]/70 dark:focus-within:bg-[#07172E] dark:focus-within:ring-[#C8A97E]/15"
-        )}
-      >
+      <div className={cn("auth-control", error && "has-error")}>
         <input
           id={inputId}
-          className={cn(
-            "min-h-[44px] w-full bg-transparent px-3.5 py-2.5 text-[16px] font-normal text-[#03122B] outline-none placeholder:text-[#525B6C] sm:text-[14.5px] dark:text-[#F4EFE6] dark:placeholder:text-[#9E9487]",
-            className
-          )}
+          className={cn("auth-input", className)}
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
           {...rest}
@@ -57,7 +46,7 @@ export function AuthField({
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
-        {error ? (
+        {messageKey === "error" && (
           <motion.span
             key="error"
             id={`${inputId}-error`}
@@ -65,20 +54,25 @@ export function AuthField({
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: -3 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.14, ease: EASE_CINEMATIC }}
-            className="text-[12px] font-medium text-[#B4233C] dark:text-[#F28496]"
+            transition={{ duration: reduced ? 0.01 : 0.16, ease: EASE_CINEMATIC }}
+            className="auth-error"
           >
             {error}
           </motion.span>
-        ) : hint ? (
-          <span
+        )}
+        {messageKey === "hint" && (
+          <motion.span
             key="hint"
             id={`${inputId}-hint`}
-            className="text-[12px] text-[#525B6C] dark:text-[#9E9487]"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: -3 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduced ? 0.01 : 0.16, ease: EASE_CINEMATIC }}
+            className="auth-hint"
           >
             {hint}
-          </span>
-        ) : null}
+          </motion.span>
+        )}
       </AnimatePresence>
     </div>
   );

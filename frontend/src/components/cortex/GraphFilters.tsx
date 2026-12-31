@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import {
   AnimatePresence,
@@ -14,6 +14,7 @@ import {
 import type { LayoutMode } from "../../cortex/types";
 import type { ConceptType, CortexFilterMode } from "../../types";
 import { useIsMobile } from "../../hooks/useMediaQuery";
+import { typeColor } from "../../utils/color";
 import { Icon } from "../shared/Icon";
 import {
   EASE_CINEMATIC,
@@ -87,66 +88,43 @@ function GraphFiltersContent(props: GraphFiltersBaseProps) {
   );
 
   return (
-    <div className="flex w-full flex-col gap-5">
-      <div className="flex items-center gap-2">
-        <span className="h-1.5 w-1.5 rounded-full bg-[#8C6D3F] dark:bg-[#C8A97E]" />
-        <span className="text-[12.5px] text-stone tabular-nums">
-          Showing <strong className="font-semibold text-bone">{shown}</strong> of{" "}
-          {total} memories
+    <div className="cx-filters">
+      <p className="cx-filter-summary">
+        <span className="cx-filter-summary-dot" aria-hidden="true" />
+        <span>
+          Showing <strong>{shown}</strong> of {total} memories
         </span>
-      </div>
+      </p>
 
-      <section className="flex flex-col gap-2.5">
-        <p className="text-[12px] font-medium text-faint">
-          Concept types
-        </p>
-        <div className="flex flex-wrap gap-2">
+      <section className="cx-filter-section">
+        <p className="cx-filter-label">Concept types</p>
+        <div className="cx-chips">
           <button
             type="button"
-            className={cn(
-              "inline-flex h-[34px] items-center gap-2 rounded-full border px-3.5 text-[12.5px] font-medium transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.97]",
-              allTypesActive
-                ? "border-transparent bg-[#03122B] text-[#FAF6EF] dark:bg-[#F4EFE6] dark:text-[#020D24]"
-                : "border-line-strong bg-soot/60 text-stone hover:text-bone"
-            )}
+            className={cn("cx-chip cx-chip--all", allTypesActive && "is-active")}
             onClick={onShowAll}
+            aria-pressed={allTypesActive}
           >
-            <span className="h-2 w-2 rounded-full bg-current" />
+            <span className="cx-chip-dot" aria-hidden="true" />
             <span>All</span>
-            <span className="text-[12px] opacity-70 tabular-nums">{total}</span>
+            <span className="cx-chip-count">{total}</span>
           </button>
 
           {CONCEPT_TYPE_ORDER.map((type) => {
             const active = activeTypes.includes(type);
-            const color = CONCEPT_TYPES[type].color;
+            const color = typeColor(type);
             return (
               <button
                 key={type}
                 type="button"
-                className={cn(
-                  "inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3.5 py-1.5 font-mono text-[12px]  tracking-[0.01em] transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.97]",
-                  active
-                    ? "border-ember/45 bg-soot text-bone font-semibold shadow-soft"
-                    : "border-line bg-soot/40 text-stone hover:border-line-strong hover:text-bone"
-                )}
-                style={
-                  active
-                    ? {
-                        borderColor: color,
-                        backgroundColor: `${color}18`,
-                      }
-                    : undefined
-                }
+                className={cn("cx-chip", active && "is-active")}
+                style={{ "--cx-chip-color": color } as CSSProperties}
                 onClick={() => onToggleType(type)}
+                aria-pressed={active}
               >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ background: color }}
-                />
+                <span className="cx-chip-dot" aria-hidden="true" />
                 <span>{CONCEPT_TYPES[type].label}</span>
-                <span className="text-[12px] text-faint tabular-nums">
-                  {counts?.[type] ?? 0}
-                </span>
+                <span className="cx-chip-count">{counts?.[type] ?? 0}</span>
               </button>
             );
           })}
@@ -154,17 +132,19 @@ function GraphFiltersContent(props: GraphFiltersBaseProps) {
       </section>
 
       {onLinkFilterChange && linkFilter && (
-        <section className="flex flex-col gap-2">
-          <p className="font-mono text-[12px] font-medium  tracking-[0.01em] text-faint">
-            Connections
-          </p>
-          <div className="relative grid grid-cols-3 rounded-xl border border-line bg-soot/80 p-1">
+        <section className="cx-filter-section">
+          <p className="cx-filter-label">Connections</p>
+          <div
+            className="cx-segment"
+            role="group"
+            aria-label="Connection filter"
+          >
             <motion.span
               aria-hidden="true"
               initial={false}
               animate={{ x: `${selectedLinkIndex * 100}%` }}
               transition={reduced ? { duration: 0 } : SPRING_CRISP}
-              className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-8px)/3)] rounded-[8px] bg-[#03122B] shadow-sm dark:bg-[#F4EFE6]"
+              className="cx-segment-thumb"
             />
             {LINK_FILTERS.map((filter) => {
               const selected = linkFilter === filter.value;
@@ -173,72 +153,54 @@ function GraphFiltersContent(props: GraphFiltersBaseProps) {
                   key={filter.value}
                   type="button"
                   onClick={() => onLinkFilterChange(filter.value)}
-                  className={cn(
-                    "relative z-10 min-h-[34px] rounded-[8px] px-3 text-[12.5px] font-medium transition-colors duration-150",
-                    selected ? "text-[#FAF6EF] dark:text-[#020D24]" : "text-stone hover:text-bone"
-                  )}
+                  className={cn("cx-segment-btn", selected && "is-selected")}
+                  aria-pressed={selected}
                 >
                   {filter.label}
                 </button>
               );
             })}
           </div>
-          <p className="text-[12.5px] leading-relaxed text-stone">{linkHint}</p>
+          <p className="cx-filter-hint">{linkHint}</p>
         </section>
       )}
 
       {onToggleBridges && (
-        <section className="flex flex-col gap-2">
-          <p className="font-mono text-[12px] font-medium  tracking-[0.01em] text-faint">
-            Bridges
-          </p>
+        <section className="cx-filter-section">
+          <p className="cx-filter-label">Bridges</p>
           <button
             type="button"
-            className={cn(
-              "flex min-h-[44px] items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors duration-150 active:scale-[0.99]",
-              showBridges
-                ? "border-[#8C6D3F]/45 bg-[#8C6D3F]/10 dark:border-[#C8A97E]/45 dark:bg-[#C8A97E]/15"
-                : "border-line bg-soot/45 hover:border-line-strong"
-            )}
+            className={cn("cx-toggle", showBridges && "is-on")}
             onClick={onToggleBridges}
+            aria-pressed={Boolean(showBridges)}
           >
-            <span className="text-[13.5px] font-medium text-bone">
-              Show cross-domain bridges
-            </span>
-            <span
-              className={cn(
-                "grid h-5 w-5 place-items-center rounded-full border transition-colors",
-                showBridges
-                  ? "border-[#8C6D3F] bg-[#8C6D3F] text-[#FAF6EF] dark:border-[#C8A97E] dark:bg-[#C8A97E] dark:text-[#020D24]"
-                  : "border-line-strong bg-coal"
-              )}
-            >
+            <span className="cx-toggle-title">Show cross-domain bridges</span>
+            <span className="cx-toggle-check" aria-hidden="true">
               {showBridges && <Icon name="check" size={12} />}
             </span>
           </button>
-          <p className="text-[12.5px] leading-relaxed text-stone">
-            Links connecting separate document domains. Hidden by default so clusters stay legible.
+          <p className="cx-filter-hint">
+            Links connecting separate document domains. Hidden by default so
+            clusters stay legible.
           </p>
         </section>
       )}
 
       {showLayoutSwitcher && layout && onLayoutChange && (
-        <section className="flex flex-col gap-2">
-          <p className="font-mono text-[12px] font-medium  tracking-[0.01em] text-faint">
-            Layout
-          </p>
-          <div className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-soot/80 p-1">
+        <section className="cx-filter-section">
+          <p className="cx-filter-label">Layout</p>
+          <div
+            className="cx-layout-grid"
+            role="group"
+            aria-label="Graph layout"
+          >
             {CORTEX_LAYOUTS.map((mode) => (
               <button
                 key={mode}
                 type="button"
-                className={cn(
-                  "min-h-[38px] rounded-[10px] px-2.5 font-mono text-[12px] font-medium  tracking-[0.01em] transition-colors active:scale-[0.97]",
-                  layout === mode
-                    ? "bg-[#03122B] text-[#FAF6EF] shadow-sm dark:bg-[#F4EFE6] dark:text-[#020D24]"
-                    : "text-stone hover:text-bone"
-                )}
+                className={cn("cx-layout-btn", layout === mode && "is-selected")}
                 onClick={() => onLayoutChange(mode)}
+                aria-pressed={layout === mode}
               >
                 {mode}
               </button>
@@ -248,31 +210,16 @@ function GraphFiltersContent(props: GraphFiltersBaseProps) {
       )}
 
       {onToggleSoloDocuments && (
-        <section className="flex flex-col gap-2">
-          <p className="font-mono text-[12px] font-medium  tracking-[0.01em] text-faint">
-            Documents
-          </p>
+        <section className="cx-filter-section">
+          <p className="cx-filter-label">Documents</p>
           <button
             type="button"
-            className={cn(
-              "flex min-h-[46px] items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors active:scale-[0.99]",
-              soloDocumentsOnly
-                ? "border-ember/40 bg-ember-faint"
-                : "border-line bg-soot/45 hover:border-line-strong"
-            )}
+            className={cn("cx-toggle", soloDocumentsOnly && "is-on")}
             onClick={onToggleSoloDocuments}
+            aria-pressed={Boolean(soloDocumentsOnly)}
           >
-            <span className="text-[13.5px] font-medium text-bone">
-              Solo documents only
-            </span>
-            <span
-              className={cn(
-                "grid h-5 w-5 place-items-center rounded-full border transition-colors",
-                soloDocumentsOnly
-                  ? "border-ember bg-ember text-on-accent"
-                  : "border-line-strong bg-coal"
-              )}
-            >
+            <span className="cx-toggle-title">Solo documents only</span>
+            <span className="cx-toggle-check" aria-hidden="true">
               {soloDocumentsOnly && <Icon name="check" size={12} />}
             </span>
           </button>
@@ -329,7 +276,7 @@ export function GraphFilters({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, ease: EASE_CINEMATIC }}
-            className="fixed inset-0 z-[58] backdrop-blur-[3px]"
+            className="cx-scrim"
             style={{ background: "var(--scrim-bg)" }}
             onClick={onClose}
             aria-hidden="true"
@@ -351,31 +298,25 @@ export function GraphFilters({
             exit={
               reduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.96 }
             }
-            transition={{ duration: 0.2, ease: EASE_CINEMATIC }}
-            className="fixed left-1/2 top-[calc(86px_+_env(safe-area-inset-top))] z-[62] w-[min(500px,calc(100vw-48px))] -translate-x-1/2"
+            transition={{ duration: reduced ? 0.1 : 0.2, ease: EASE_CINEMATIC }}
+            className="cx-pop cx-pop--filters"
           >
-            <div className="overflow-hidden rounded-2xl border border-line-strong bg-coal/95 shadow-lift backdrop-blur-2xl">
-              <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="font-mono text-[12px] font-medium  tracking-[0.01em] text-stone">
-                    Cortex filters
-                  </span>
-                  <span className="rounded-full border border-ember/25 bg-ember-faint px-2.5 py-0.5 font-mono text-[12px] font-medium  tracking-[0.01em] text-ember tabular-nums">
-                    {countLabel}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="grid h-8 w-8 place-items-center rounded-lg text-stone transition-colors hover:bg-soot hover:text-bone active:scale-[0.95]"
-                  aria-label="Close filters"
-                >
-                  <Icon name="close" size={14} />
-                </button>
+            <div className="cx-pop-head">
+              <div className="cx-pop-heading">
+                <h2 className="cx-pop-title">Refine the view</h2>
+                <span className="cx-pop-badge">{countLabel}</span>
               </div>
-              <div className="max-h-[62vh] overflow-y-auto overscroll-contain p-4">
-                <GraphFiltersContent {...contentProps} />
-              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="cx-pop-close"
+                aria-label="Close filters"
+              >
+                <Icon name="close" size={14} />
+              </button>
+            </div>
+            <div className="cx-pop-body">
+              <GraphFiltersContent {...contentProps} />
             </div>
           </motion.div>
         )}
@@ -390,35 +331,33 @@ export function GraphFilters({
             initial={reduced ? { opacity: 0 } : { y: "100%" }}
             animate={{ y: 0, opacity: 1 }}
             exit={reduced ? { opacity: 0 } : { y: "100%" }}
-            transition={SPRING_SHEET}
+            transition={reduced ? { duration: 0.12 } : SPRING_SHEET}
             drag={reduced ? false : "y"}
             dragConstraints={{ top: 0 }}
             dragElastic={{ top: 0.08, bottom: 0.55 }}
             onDragEnd={handleDragEnd}
-            className="fixed inset-x-0 bottom-0 z-[64] flex max-h-[84vh] flex-col rounded-t-[24px] border-t border-line-strong bg-coal px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-2 shadow-lift"
+            className="cx-sheet cx-sheet--filters"
           >
-            <div className="flex flex-none cursor-grab justify-center py-2 active:cursor-grabbing">
-              <span className="h-1 w-10 rounded-full bg-line-strong" />
+            <div className="cx-grabber-wrap" aria-hidden="true">
+              <span className="cx-grabber" />
             </div>
 
-            <div className="flex flex-none items-center gap-2.5 pb-3">
-              <span className="font-mono text-[12px] font-medium  tracking-[0.01em] text-stone">
-                Filters
-              </span>
-              <span className="rounded-full border border-ember/25 bg-ember-faint px-2.5 py-0.5 font-mono text-[12px] font-medium  tracking-[0.01em] text-ember tabular-nums">
-                {countLabel}
-              </span>
+            <div className="cx-sheet-head">
+              <div className="cx-pop-heading">
+                <h2 className="cx-pop-title">Filters</h2>
+                <span className="cx-pop-badge">{countLabel}</span>
+              </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="ml-auto grid h-10 w-10 place-items-center rounded-xl text-stone active:scale-[0.95]"
+                className="cx-pop-close"
                 aria-label="Close filters"
               >
                 <Icon name="close" size={16} />
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
+            <div className="cx-sheet-body">
               <GraphFiltersContent {...contentProps} />
             </div>
           </motion.aside>

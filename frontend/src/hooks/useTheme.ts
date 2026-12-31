@@ -5,8 +5,8 @@ export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
 const THEME_STORAGE_KEY = "contextos.theme";
-const LIGHT_THEME_COLOR = "#EFE7DA";
-const DARK_THEME_COLOR = "#020D24";
+const LIGHT_THEME_COLOR = "#F1EBDD";
+const DARK_THEME_COLOR = "#101614";
 
 function getSystemTheme(): ResolvedTheme {
   if (typeof window === "undefined" || !window.matchMedia) return "dark";

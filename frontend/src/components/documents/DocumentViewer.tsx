@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { Icon } from "../shared/Icon";
 import { Button } from "../shared/Button";
 import { Modal } from "../shared/Modal";
@@ -7,7 +14,6 @@ import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { getDocColor, getDocExt } from "./DocumentList";
 import { relativeTime, formatFull } from "../../utils/date";
 import { formatBytes } from "../../utils/format";
-import { CONCEPT_TYPES } from "../../constants";
 import { cn } from "../../lib/utils";
 import type { DocumentMemoryRef, DocumentSummary } from "../../types";
 
@@ -42,7 +48,7 @@ function parseBlocks(text: string): VBlock[] {
       continue;
     }
 
-    const head = line.match(/^##\s+(.+)$/);
+    const head = line.match(/^#{1,2}\s+(.+)$/);
     if (head) {
       out.push({ kind: "h2", text: head[1].trim(), id: `doc-sec-${sec++}` });
       continue;
@@ -248,12 +254,7 @@ export function DocumentViewer({
         <mark
           key={`m-${i}`}
           ref={markCursor === safeActive ? setActiveMarkElement : undefined}
-          className={cn(
-            "rounded px-0.5",
-            markCursor++ === safeActive
-              ? "bg-ember text-on-accent"
-              : "bg-ember/20 text-ember"
-          )}
+          className={cn("arc-hit", markCursor++ === safeActive && "is-active")}
         >
           {p.text}
         </mark>
@@ -263,30 +264,20 @@ export function DocumentViewer({
     );
 
   const renderBlock = (b: VBlock, i: number) => {
-    if (b.kind === "blank") return <div key={i} className="h-3" />;
+    if (b.kind === "blank") return <div key={i} className="arc-dv-blank" />;
     if (b.kind === "page") {
-      return (
-        <div
-          key={i}
-          className="my-5 h-px bg-gradient-to-r from-transparent via-line-strong to-transparent"
-          aria-hidden="true"
-        />
-      );
+      return <div key={i} className="arc-dv-pagebreak" aria-hidden="true" />;
     }
     if (b.kind === "h2") {
       return (
-        <h3
-          key={i}
-          id={b.id}
-          className="mt-6 mb-2 flex scroll-mt-4 items-center gap-2.5 font-display text-[17px] font-semibold tracking-[-0.015em] text-bone"
-        >
-          <span className="h-px w-3.5 flex-none bg-ember" aria-hidden="true" />
+        <h3 key={i} id={b.id} className="arc-dv-h2">
+          <span className="arc-dv-h2-rule" aria-hidden="true" />
           <span>{renderParts(b.parts || [{ text: b.text || "", hit: false }])}</span>
         </h3>
       );
     }
     return (
-      <p key={i} className="text-[14.5px] leading-[1.7] text-bone/85">
+      <p key={i} className="arc-dv-p">
         {renderParts(b.parts || [{ text: b.text || "", hit: false }])}
       </p>
     );
@@ -301,45 +292,50 @@ export function DocumentViewer({
           : storedIn === "database"
             ? "CockroachDB"
             : storedIn || "—",
-      tone: "text-bone",
+      accent: false,
     },
     {
       label: "Ingested text",
       value: contentLength != null ? formatBytes(contentLength) : "—",
-      tone: "text-mineral",
+      accent: false,
     },
     {
       label: "Words",
       value: words ? words.toLocaleString("en-US") : "—",
-      tone: "text-bone",
+      accent: false,
     },
     {
       label: "Read time",
       value: words ? `${readMin} min` : "—",
-      tone: "text-ember",
+      accent: true,
     },
   ];
 
   const hasAside = toc.length > 0;
 
   return (
-    <Modal open={!!documentId} onClose={onClose} width="xl" scroll={false} bodyClassName="p-0">
-      <div className="flex min-h-0 flex-1 flex-col">
-        {/* Header */}
-        <div className="shrink-0 border-b border-line px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 sm:py-5">
-          <div className="flex items-start gap-3">
+    <Modal
+      open={!!documentId}
+      onClose={onClose}
+      width="xl"
+      scroll={false}
+      bodyClassName="p-0"
+    >
+      <div className="arc-dv">
+        {/* Folio header */}
+        <div className="arc-dv-head">
+          <div className="arc-dv-top">
             <span
-              className="mt-0.5 flex h-10 w-10 flex-none items-center justify-center rounded-xl border border-line-strong bg-soot font-mono text-[12px] font-medium "
-              style={{ color }}
+              className="arc-dv-stamp"
+              aria-hidden="true"
+              style={{ "--doc-color": color } as CSSProperties}
             >
               {ext.replace(".", "")}
             </span>
 
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate font-display text-lg font-semibold tracking-[-0.015em] text-bone sm:text-xl">
-                {filename}
-              </h2>
-              <p className="mt-1 font-mono text-[12px]  tracking-[0.01em] text-faint">
+            <div className="arc-dv-titles">
+              <h2 className="arc-dv-name">{filename}</h2>
+              <p className="arc-dv-meta">
                 {uploadedAt
                   ? `ingested ${relativeTime(uploadedAt)} · ${formatFull(new Date(uploadedAt))}`
                   : "ingested document"}
@@ -349,7 +345,7 @@ export function DocumentViewer({
 
             <button
               type="button"
-              className="grid h-10 w-10 flex-none place-items-center rounded-xl text-stone transition-colors hover:bg-soot hover:text-bone"
+              className="arc-icon-btn"
               onClick={onClose}
               aria-label="Close document"
             >
@@ -357,19 +353,14 @@ export function DocumentViewer({
             </button>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="arc-dv-stats">
             {stats.map((s) => (
-              <div
-                key={s.label}
-                className="rounded-xl border border-line bg-soot/60 px-3.5 py-2.5"
-              >
-                <p className="font-mono text-[12px]  tracking-[0.01em] text-faint">
-                  {s.label}
-                </p>
+              <div key={s.label} className="arc-dv-stat">
+                <p className="arc-dv-stat-label">{s.label}</p>
                 <p
                   className={cn(
-                    "mt-1 font-display text-[17px] font-semibold leading-none tabular-nums",
-                    s.tone
+                    "arc-dv-stat-value",
+                    s.accent && "is-accent"
                   )}
                 >
                   {s.value}
@@ -379,22 +370,23 @@ export function DocumentViewer({
           </div>
 
           {shownMemories.length > 0 && (
-            <div className="mt-4">
-              <p className="mb-2 font-mono text-[12px]  tracking-[0.01em] text-faint">
-                Memories extracted · {shownMemories.length}
+            <div className="arc-dv-mems">
+              <p className="arc-sec-label">
+                <span>Memories extracted</span>
+                <span>{shownMemories.length}</span>
               </p>
-              <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+              <div className="arc-dv-chips">
                 {shownMemories.map((m) => (
                   <span
                     key={m.bucketId}
-                    className="inline-flex flex-none items-center gap-2 rounded-full border border-line-strong bg-soot px-3 py-1 font-mono text-[12px]  tracking-[0.01em] text-bone/85"
+                    className="arc-dv-chip"
+                    style={
+                      {
+                        "--chip-color": `var(--concept-${m.conceptType})`,
+                      } as CSSProperties
+                    }
                   >
-                    <span
-                      className="h-1.5 w-1.5 flex-none rounded-full"
-                      style={{
-                        background: CONCEPT_TYPES[m.conceptType]?.color ?? "var(--stone)",
-                      }}
-                    />
+                    <span className="arc-dv-chip-dot" aria-hidden="true" />
                     <span>{m.canonical}</span>
                   </span>
                 ))}
@@ -404,37 +396,38 @@ export function DocumentViewer({
         </div>
 
         {/* In-document find bar */}
-        <div className="flex shrink-0 items-center gap-2 border-b border-line bg-soot/35 px-4 py-2.5 sm:px-6">
-          <div className="relative flex-1">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint">
+        <div className="arc-dv-find">
+          <div className="arc-find-wrap">
+            <span className="arc-find-icon" aria-hidden="true">
               <Icon name="search" size={14} />
             </span>
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Find in document…"
+              aria-label="Find in document"
               enterKeyHint="search"
-              className="min-h-[40px] w-full rounded-xl border border-line-strong bg-coal py-1.5 pl-9 pr-3 text-[16px] sm:text-[13.5px] text-bone outline-none transition-colors placeholder:text-faint focus:border-ember"
+              className="arc-input"
             />
           </div>
 
-          <span className="hidden flex-none font-mono text-[12px] tabular-nums tracking-[0.01em] text-stone sm:inline">
+          <span className="arc-dv-count" aria-live="polite">
             {query ? `${matchCount > 0 ? safeActive + 1 : 0} / ${matchCount}` : ""}
           </span>
 
           <button
             type="button"
-            className="grid h-10 w-10 flex-none place-items-center rounded-xl border border-line-strong bg-coal text-stone transition-colors hover:text-bone disabled:opacity-35"
+            className="arc-find-btn arc-find-prev"
             disabled={matchCount === 0}
             onClick={() => setActiveMatch((m) => (m - 1 + matchCount) % matchCount)}
             aria-label="Previous match"
           >
-            <Icon name="chevron" size={14} className="rotate-180" />
+            <Icon name="chevron" size={14} />
           </button>
 
           <button
             type="button"
-            className="grid h-10 w-10 flex-none place-items-center rounded-xl border border-line-strong bg-coal text-stone transition-colors hover:text-bone disabled:opacity-35"
+            className="arc-find-btn"
             disabled={matchCount === 0}
             onClick={() => setActiveMatch((m) => (m + 1) % matchCount)}
             aria-label="Next match"
@@ -445,7 +438,7 @@ export function DocumentViewer({
           {query && (
             <button
               type="button"
-              className="grid h-10 w-10 flex-none place-items-center rounded-xl text-stone transition-colors hover:bg-soot hover:text-bone"
+              className="arc-find-btn arc-find-clear"
               onClick={() => setQuery("")}
               aria-label="Clear search"
             >
@@ -454,34 +447,34 @@ export function DocumentViewer({
           )}
         </div>
 
-        {/* Reader + Collapsible TOC */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain lg:flex-row lg:overflow-hidden">
+        {/* Reader + collapsible structure */}
+        <div className="arc-dv-main">
           {hasAside && (
-            <aside className="shrink-0 border-b border-line bg-soot/25 px-4 py-3 lg:w-56 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:py-5">
+            <aside className="arc-dv-toc" aria-label="Document structure">
               <button
                 type="button"
-                className="flex min-h-[40px] w-full items-center justify-between rounded-xl px-2 py-1.5 font-mono text-[12px]  tracking-[0.01em] text-stone transition-colors hover:text-bone lg:hidden"
+                className={cn("arc-dv-toc-toggle", tocOpen && "is-open")}
                 onClick={() => setTocOpen((v) => !v)}
+                aria-expanded={tocOpen}
               >
                 <span>Structure · {toc.length}</span>
-                <Icon
-                  name="chevron"
-                  size={13}
-                  className={cn("transition-transform", tocOpen && "rotate-180")}
-                />
+                <Icon name="chevron" size={13} />
               </button>
 
-              <p className="mb-3 hidden px-2 font-mono text-[12px]  tracking-[0.01em] text-faint lg:block">
-                Structure
-              </p>
+              <p className="arc-dv-toc-label">Structure</p>
 
-              <nav className={cn("flex flex-col gap-1", tocOpen ? "mt-1 flex" : "hidden lg:flex")}>
+              <nav
+                className={cn(
+                  "arc-dv-toc-nav",
+                  !tocOpen && "is-collapsed"
+                )}
+              >
                 {toc.map((t) => (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => goSection(t.id)}
-                    className="rounded-lg px-2.5 py-2 text-left font-mono text-[12px] leading-snug text-stone transition-colors hover:bg-soot hover:text-bone"
+                    className="arc-dv-toc-link"
                   >
                     {t.text}
                   </button>
@@ -490,28 +483,29 @@ export function DocumentViewer({
             </aside>
           )}
 
-          <div className="min-h-0 flex-1 px-4 py-5 lg:overflow-y-auto lg:px-8 lg:py-6">
+          <div className="arc-dv-reader">
             {loading && (
-              <div className="space-y-3">
+              <div className="arc-dv-sk" aria-hidden="true">
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <div key={i} className="space-y-2">
-                    <div className="h-3.5 w-2/3 rounded bg-soot/80" />
-                    <div className="h-3 w-full rounded bg-soot/60" />
-                    <div className="h-3 w-5/6 rounded bg-soot/60" />
+                  <div key={i} className="space-y-2.5">
+                    {i === 0 && (
+                      <div className="arc-skeleton arc-dv-sk-line is-head" />
+                    )}
+                    <div className="arc-skeleton arc-dv-sk-line w-full" />
+                    <div className="arc-skeleton arc-dv-sk-line w-11/12" />
+                    <div className="arc-skeleton arc-dv-sk-line w-4/5" />
                   </div>
                 ))}
               </div>
             )}
 
             {!loading && error && (
-              <div className="flex flex-col items-center gap-3 py-14 text-center">
-                <span className="grid h-12 w-12 place-items-center rounded-2xl border border-line-strong bg-soot text-faint">
+              <div className="arc-dv-error" role="alert">
+                <span className="arc-dv-error-mark" aria-hidden="true">
                   <Icon name="archive" size={22} />
                 </span>
-                <p className="font-display text-lg font-semibold text-bone">
-                  Couldn’t open the document
-                </p>
-                <p className="max-w-xs text-[13px] text-stone">{error}</p>
+                <p className="arc-dv-error-title">Couldn’t open the document</p>
+                <p className="arc-dv-error-copy">{error}</p>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -524,9 +518,9 @@ export function DocumentViewer({
             )}
 
             {!loading && !error && content !== null && (
-              <div className="mx-auto max-w-[68ch] space-y-1 break-words">
+              <div className="arc-dv-prose">
                 {decorated.length === 0 ? (
-                  <p className="text-[14px] text-stone">
+                  <p className="arc-dv-empty">
                     This document has no extractable text.
                   </p>
                 ) : (
@@ -537,13 +531,13 @@ export function DocumentViewer({
           </div>
         </div>
 
-        {/* Sticky Safe-Area Footer */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line bg-soot/45 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
-          <p className="font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
+        {/* Sticky safe-area footer */}
+        <div className="arc-dv-foot">
+          <p className="arc-dv-words">
             {content !== null ? `${words.toLocaleString("en-US")} words` : "—"}
           </p>
 
-          <div className="flex items-center gap-2">
+          <div className="arc-dv-actions">
             {onOpenInCortex && documentId && (
               <Button
                 variant="ghost"

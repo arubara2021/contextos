@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { api } from "../api";
 import {
   CONCEPT_TYPE_ORDER,
@@ -17,10 +17,12 @@ import { cn } from "../lib/utils";
 import type { ConceptType, UploadAccepted } from "../types";
 import { formatBytes } from "../utils/format";
 import { Icon } from "../components/shared/Icon";
+import { Button } from "../components/shared/Button";
 import { EmptyState } from "../components/shared/EmptyState";
 import {
   AnimatedMetric,
   CinematicReveal,
+  EASE_CINEMATIC,
   SPRING_CRISP,
 } from "../components/shared/MotionPrimitives";
 import { DocumentUpload } from "../components/documents/DocumentUpload";
@@ -53,7 +55,6 @@ export function ArchivePage() {
 
   const {
     memories,
-    total: memoriesTotal,
     filters,
     loading: memoriesLoading,
     refetch: refetchMemories,
@@ -143,128 +144,138 @@ export function ArchivePage() {
     );
   }, [stats, activeMemories.length]);
 
-  const kpis = [
+  const activeMemoryTotal = stats
+    ? Math.max(0, stats.totalBuckets - stats.forgottenCount)
+    : activeMemories.length;
+  const forgottenTotal = stats?.forgottenCount ?? forgottenMemories.length;
+  const totalMemories = stats?.totalBuckets ?? memories.length;
+
+  const kpis: Array<{
+    label: string;
+    value?: number;
+    valueText?: string;
+    accent: string;
+    index: string;
+  }> = [
     {
       label: "Documents",
       value: documents.length,
-      tone: "text-bone",
-      accent: "bg-mineral",
+      accent: "var(--brand-primary)",
+      index: "01",
     },
     {
       label: "Memories",
-      value: stats?.totalBuckets ?? memoriesTotal,
-      tone: "text-ember",
-      accent: "bg-ember",
+      value: totalMemories,
+      accent: "var(--accent-refined)",
+      index: "02",
     },
     {
       label: "Synapses",
       value: stats?.totalRelationships ?? 0,
-      tone: "text-mineral",
-      accent: "bg-mineral",
+      accent: "var(--state-info)",
+      index: "03",
     },
     {
       label: "Vault weight",
       valueText: storage ? formatBytes(storage.totalSizeBytes) : "—",
-      tone: "text-bone",
-      accent: "bg-stone",
+      accent: "var(--state-success)",
+      index: "04",
     },
   ];
 
   const tabs: Array<{ id: VaultTab; label: string; count: number }> = [
     { id: "documents", label: "Documents", count: documents.length },
-    { id: "memories", label: "Memories", count: activeMemories.length },
-    { id: "forgotten", label: "Forgotten", count: forgottenMemories.length },
+    { id: "memories", label: "Memories", count: activeMemoryTotal },
+    { id: "forgotten", label: "Forgotten", count: forgottenTotal },
   ];
 
+  const hasMemoryFilters = Boolean(filters.search || filters.type);
+  const cataloguedCount =
+    documents.length + activeMemoryTotal + forgottenTotal;
+
   return (
-    <div className="h-full overflow-y-auto overscroll-contain px-4 pt-[calc(var(--hud-height)+env(safe-area-inset-top,0px)+18px)] pb-[calc(88px+env(safe-area-inset-bottom))] sm:px-7 lg:px-10 lg:pb-16">
-      <div className="mx-auto w-full max-w-[1140px]">
-        {/* Blueprint Header */}
+    <div className="arc-page">
+      <div className="arc-shell">
+        {/* Masthead */}
         <CinematicReveal distance={14}>
-          <header className="mb-7">
-            <div className="mb-3 flex items-center gap-3">
-              <span className="h-px w-8 bg-ember" aria-hidden="true" />
-              <span className="font-mono text-[12px] font-medium  tracking-[0.01em] text-ember">
-                Archive &amp; Context Explorer
+          <header className="arc-masthead">
+            <div className="arc-kicker-row">
+              <span className="arc-rule" aria-hidden="true" />
+              <span className="arc-kicker">Archive &amp; Context Explorer</span>
+              <span className="arc-folio">
+                {cataloguedCount} entries catalogued
               </span>
             </div>
-            <h1 className="font-display text-[clamp(1.85rem,3.4vw,2.75rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-bone text-balance">
-              Feed the living graph.
-            </h1>
-            <p className="mt-2.5 max-w-[60ch] text-[14.5px] leading-relaxed text-stone">
-              Ingest documents in one extraction pass, browse distilled concept memories,
-              and rescue fading knowledge before it drops into cold storage.
-            </p>
+            <div className="arc-headline-row">
+              <h1 className="arc-title">
+                Feed the <em>living</em> graph.
+              </h1>
+              <p className="arc-lede">
+                Ingest documents in one extraction pass, browse distilled concept
+                memories, and rescue fading knowledge before it drops into cold
+                storage.
+              </p>
+            </div>
           </header>
         </CinematicReveal>
 
-        {/* 4-Column KPI Ribbon (2x2 on mobile) */}
-        <section
-          aria-label="Vault telemetry"
-          className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4"
-        >
-          {kpis.map((tile) => (
-            <div
-              key={tile.label}
-              className="relative overflow-hidden rounded-2xl border border-line bg-coal/90 px-4 py-4 shadow-soft sm:px-5"
-            >
-              <div className="mb-2 flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className={cn("h-1.5 w-1.5 rounded-full", tile.accent)}
-                />
-                <span className="font-mono text-[12px]  tracking-[0.01em] text-faint">
-                  {tile.label}
+        {/* Vault ledger */}
+        <CinematicReveal delay={0.08}>
+          <section className="arc-ledger" aria-label="Vault telemetry">
+            {kpis.map((tile) => (
+              <div
+                key={tile.label}
+                className="arc-tile"
+                style={{ "--tile-accent": tile.accent } as CSSProperties}
+              >
+                <div className="arc-tile-head">
+                  <span className="arc-tile-dot" aria-hidden="true" />
+                  <span className="arc-tile-label">{tile.label}</span>
+                  <span className="arc-tile-index" aria-hidden="true">
+                    {tile.index}
+                  </span>
+                </div>
+                <p className="arc-tile-value">
+                  {tile.valueText !== undefined ? (
+                    tile.valueText
+                  ) : (
+                    <AnimatedMetric value={tile.value ?? 0} duration={0.7} />
+                  )}
+                </p>
+              </div>
+            ))}
+          </section>
+        </CinematicReveal>
+
+        {/* Acquisitions desk: upload tray + ingestion press */}
+        <CinematicReveal delay={0.14}>
+          <section className="arc-desk" aria-label="Document ingestion">
+            <DocumentUpload onUploaded={handleUploaded} upload={upload} />
+            <div className="arc-panel arc-pipe">
+              <div className="arc-panel-head">
+                <h2 className="arc-panel-title">Ingestion press</h2>
+                <span className="arc-panel-meta">
+                  {job ? job.format || "active" : "standby"}
                 </span>
               </div>
-              <p
-                className={cn(
-                  "font-display text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums sm:text-[30px]",
-                  tile.tone
-                )}
-              >
-                {"valueText" in tile ? (
-                  tile.valueText
+              <div className="flex-1">
+                {job ? (
+                  <PipelineRail job={job} polling={polling} />
                 ) : (
-                  <AnimatedMetric value={tile.value} duration={700} />
+                  <DormantPipelineRail />
                 )}
-              </p>
+              </div>
             </div>
-          ))}
-        </section>
+          </section>
+        </CinematicReveal>
 
-        {/* 2-Column Ingestion Stage */}
-        <section
-          aria-label="Document ingestion"
-          className="mb-7 grid gap-4 lg:grid-cols-2"
-        >
-          <DocumentUpload onUploaded={handleUploaded} upload={upload} />
-          <div className="flex flex-col rounded-2xl border border-line bg-coal/90 p-5 shadow-soft">
-            <div className="mb-3.5 flex items-center justify-between gap-2">
-              <span className="font-mono text-[12px] font-medium  tracking-[0.01em] text-stone">
-                Ingestion pipeline
-              </span>
-              <span className="font-mono text-[12px]  tracking-[0.01em] text-faint">
-                {job ? job.format || "active" : "standby"}
-              </span>
-            </div>
-            <div className="flex-1">
-              {job ? (
-                <PipelineRail job={job} polling={polling} />
-              ) : (
-                <DormantPipelineRail />
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* Segmented Vault Switcher */}
-        <section aria-label="Vault contents" className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {/* Vault contents */}
+        <section className="arc-vault" aria-label="Vault contents">
+          <div className="arc-vault-bar">
             <div
               role="tablist"
               aria-label="Archive vault tabs"
-              className="no-scrollbar inline-flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-[10px] border border-line-strong bg-soot p-1 sm:w-auto sm:overflow-visible"
+              className="arc-tabs"
             >
               {tabs.map((tab) => {
                 const active = activeTab === tab.id;
@@ -275,29 +286,17 @@ export function ArchivePage() {
                     type="button"
                     aria-selected={active}
                     onClick={() => setActiveTab(tab.id)}
-                    className={cn(
-                      "relative flex h-[34px] flex-1 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-[13px] font-medium transition-colors duration-150 sm:flex-initial sm:gap-2 sm:px-3.5",
-                      active ? "text-[var(--btn-primary-fg)] font-semibold" : "text-stone hover:text-bone"
-                    )}
+                    className={cn("arc-tab", active && "is-active")}
                   >
                     {active && (
                       <motion.span
                         layoutId="archive-tab-pill"
                         transition={reduced ? { duration: 0 } : SPRING_CRISP}
-                        className="absolute inset-0 rounded-[7px] bg-[image:var(--btn-primary-bg)] shadow-soft"
+                        className="arc-tab-pill"
                       />
                     )}
-                    <span className="relative z-10">{tab.label}</span>
-                    <span
-                      className={cn(
-                        "relative z-10 flex-none rounded-full px-1.5 py-0.5 font-mono text-[12px] tabular-nums",
-                        active
-                          ? "bg-white/20 text-[var(--btn-primary-fg)] dark:bg-black/15"
-                          : "bg-coal/70 text-faint"
-                      )}
-                    >
-                      {tab.count}
-                    </span>
+                    <span>{tab.label}</span>
+                    <span className="arc-tab-count">{tab.count}</span>
                   </button>
                 );
               })}
@@ -308,149 +307,201 @@ export function ArchivePage() {
             )}
           </div>
 
-          {/* Tab Panel: Documents */}
-          {activeTab === "documents" && (
-            <DocumentList
-              documents={documents}
-              storage={storage}
-              loading={docsLoading}
-              onDelete={handleDeleteDocument}
-              onOpen={setActiveDocId}
-              onOpenInCortex={handleOpenDocumentInCortex}
-              activeId={activeDocId}
-            />
-          )}
+          <div key={activeTab} className="arc-vault-panel">
+            <motion.div
+              initial={reduced ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                reduced ? { duration: 0 } : { duration: 0.46, ease: EASE_CINEMATIC }
+              }
+            >
+              {/* Tab Panel: Documents */}
+              {activeTab === "documents" && (
+                <DocumentList
+                  documents={documents}
+                  storage={storage}
+                  loading={docsLoading}
+                  onDelete={handleDeleteDocument}
+                  onOpen={setActiveDocId}
+                  onOpenInCortex={handleOpenDocumentInCortex}
+                  activeId={activeDocId}
+                />
+              )}
 
-          {/* Tab Panel: Memories */}
-          {activeTab === "memories" && (
-            <div className="space-y-4">
-              {/* Search + Type Filters */}
-              <div className="rounded-2xl border border-line bg-coal/90 p-4 shadow-soft">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-                  <div className="relative flex-1">
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint">
-                      <Icon name="search" size={15} />
-                    </span>
-                    <input
-                      type="search"
-                      value={filters.search ?? ""}
-                      onChange={(e) => setSearch(e.target.value || undefined)}
-                      placeholder="Search memories, concepts, or definitions…"
-                      enterKeyHint="search"
-                      className="min-h-[44px] w-full rounded-xl border border-line-strong bg-soot/60 py-2 pl-10 pr-9 text-[16px] sm:text-[14px] text-bone placeholder:text-faint focus:border-ember focus:bg-coal focus:outline-none"
-                    />
-                    {filters.search && (
+              {/* Tab Panel: Memories */}
+              {activeTab === "memories" && (
+                <div className="arc-mem-panel">
+                  <div className="arc-panel arc-mem-toolbar">
+                    <div className="arc-search">
+                      <span className="arc-search-icon" aria-hidden="true">
+                        <Icon name="search" size={15} />
+                      </span>
+                      <input
+                        type="search"
+                        value={filters.search ?? ""}
+                        onChange={(e) =>
+                          setSearch(e.target.value || undefined)
+                        }
+                        placeholder="Search memories…"
+                        aria-label="Search memories"
+                        enterKeyHint="search"
+                        className="arc-input"
+                      />
+                      {filters.search && (
+                        <button
+                          type="button"
+                          onClick={() => setSearch(undefined)}
+                          aria-label="Clear memory search"
+                          className="arc-search-clear"
+                        >
+                          <Icon name="close" size={13} />
+                        </button>
+                      )}
+                    </div>
+
+                    <div
+                      className="arc-chips"
+                      role="group"
+                      aria-label="Filter by concept type"
+                    >
                       <button
                         type="button"
-                        onClick={() => setSearch(undefined)}
-                        aria-label="Clear memory search"
-                        className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-stone hover:text-bone"
+                        onClick={() => setType(undefined)}
+                        aria-pressed={!filters.type}
+                        className={cn("arc-chip", !filters.type && "is-active")}
                       >
-                        <Icon name="close" size={13} />
+                        All types
                       </button>
-                    )}
+                      {CONCEPT_TYPE_ORDER.map((ct: ConceptType) => {
+                        const selected = filters.type === ct;
+                        return (
+                          <button
+                            key={ct}
+                            type="button"
+                            onClick={() => setType(selected ? undefined : ct)}
+                            aria-pressed={selected}
+                            className={cn("arc-chip", selected && "is-active")}
+                            style={
+                              {
+                                "--chip-color": `var(--concept-${ct})`,
+                              } as CSSProperties
+                            }
+                          >
+                            <span
+                              className="arc-chip-dot"
+                              aria-hidden="true"
+                            />
+                            <span>{CONCEPT_TYPES[ct].label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setType(undefined)}
-                      className={cn(
-                        "min-h-[38px] flex-none rounded-full border px-3.5 font-mono text-[12px]  tracking-[0.01em] transition-colors",
-                        !filters.type
-                          ? "border-ember/40 bg-ember-faint text-ember"
-                          : "border-line-strong bg-soot/60 text-stone hover:text-bone"
-                      )}
-                    >
-                      All types
-                    </button>
-                    {CONCEPT_TYPE_ORDER.map((ct: ConceptType) => {
-                      const selected = filters.type === ct;
-                      return (
-                        <button
-                          key={ct}
-                          type="button"
-                          onClick={() => setType(selected ? undefined : ct)}
-                          className={cn(
-                            "inline-flex min-h-[38px] flex-none items-center gap-1.5 rounded-full border px-3 font-mono text-[12px]  tracking-[0.01em] transition-colors",
-                            selected
-                              ? "border-ember/40 bg-ember-faint text-ember"
-                              : "border-line-strong bg-soot/60 text-stone hover:text-bone"
-                          )}
-                        >
-                          <span
-                            className="h-1.5 w-1.5 rounded-full"
-                            style={{ background: CONCEPT_TYPES[ct].color }}
-                          />
-                          <span>{CONCEPT_TYPES[ct].label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Memory Grid */}
-              {memoriesLoading ? (
-                <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-                  {[0, 1, 2, 3, 4, 5].map((i) => (
-                    <div
-                      key={i}
-                      className="h-44 rounded-2xl border border-line bg-coal/80 p-5"
+                  {memoriesLoading ? (
+                    <div className="arc-mem-grid" aria-hidden="true">
+                      {[0, 1, 2, 3, 4, 5].map((i) => (
+                        <div key={i} className="arc-mem-skel">
+                          <div className="arc-mem-skel-row">
+                            <div className="arc-skeleton h-5 w-20" />
+                            <div className="arc-skeleton h-3 w-16" />
+                          </div>
+                          <div className="space-y-2">
+                            <div className="arc-skeleton h-6 w-5/6" />
+                            <div className="arc-skeleton h-6 w-3/5" />
+                          </div>
+                          <div className="space-y-2 pt-1">
+                            <div className="arc-skeleton h-3 w-2/3" />
+                            <div className="arc-skeleton h-1.5 w-full" />
+                          </div>
+                          <div className="arc-skeleton h-3 w-1/2" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : activeMemories.length === 0 ? (
+                    <EmptyState
+                      compact
+                      icon="cortex"
+                      title="No matching memories"
+                      sub={
+                        hasMemoryFilters
+                          ? "Try clearing your search or switching concept type filters."
+                          : "Ingest a document above to extract your first concept memories."
+                      }
+                      action={
+                        hasMemoryFilters ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setSearch(undefined);
+                              setType(undefined);
+                            }}
+                          >
+                            Reset filters
+                          </Button>
+                        ) : undefined
+                      }
                     />
-                  ))}
-                </div>
-              ) : activeMemories.length === 0 ? (
-                <div className="rounded-2xl border border-line bg-coal/90 shadow-soft">
-                  <EmptyState
-                    compact
-                    icon="cortex"
-                    title="No matching memories"
-                    sub={
-                      filters.search || filters.type
-                        ? "Try clearing your search or switching concept type filters."
-                        : "Ingest a document above to extract your first concept memories."
-                    }
-                    action={
-                      (filters.search || filters.type) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSearch(undefined);
-                            setType(undefined);
-                          }}
-                          className="inline-flex min-h-[40px] items-center rounded-xl border border-line-strong bg-soot px-4 text-[13px] font-medium text-bone hover:border-ember/40"
-                        >
-                          Reset filters
-                        </button>
-                      )
-                    }
-                  />
-                </div>
-              ) : (
-                <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-                  {activeMemories.map((memory) => (
-                    <MemoryCard
-                      key={memory.bucketId}
-                      memory={memory}
-                      active={activeMemoryId === memory.bucketId}
-                      onClick={(id) => setActiveMemoryId(id)}
-                    />
-                  ))}
+                  ) : (
+                    <div className="arc-mem-grid">
+                      <AnimatePresence mode="popLayout" initial={false}>
+                        {activeMemories.map((memory) => (
+                          <motion.div
+                            key={memory.bucketId}
+                            layout
+                            className="arc-mem-cell"
+                            initial={
+                              reduced ? false : { opacity: 0, y: 14, scale: 0.97 }
+                            }
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={
+                              reduced
+                                ? { opacity: 0, transition: { duration: 0 } }
+                                : {
+                                    opacity: 0,
+                                    scale: 0.95,
+                                    transition: {
+                                      duration: 0.22,
+                                      ease: EASE_CINEMATIC,
+                                    },
+                                  }
+                            }
+                            transition={
+                              reduced
+                                ? { duration: 0 }
+                                : {
+                                    layout: SPRING_CRISP,
+                                    opacity: { duration: 0.28, ease: EASE_CINEMATIC },
+                                    y: { duration: 0.36, ease: EASE_CINEMATIC },
+                                    scale: { duration: 0.3, ease: EASE_CINEMATIC },
+                                  }
+                            }
+                          >
+                            <MemoryCard
+                              memory={memory}
+                              active={activeMemoryId === memory.bucketId}
+                              onClick={(id) => setActiveMemoryId(id)}
+                            />
+                          </motion.div>
+                        ))}
+                      </AnimatePresence>
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
-          )}
 
-          {/* Tab Panel: Forgotten */}
-          {activeTab === "forgotten" && (
-            <ForgottenMemories
-              memories={forgottenMemories}
-              onInspect={(id) => setActiveMemoryId(id)}
-              onReignite={(id) => void handleReigniteCold(id)}
-              reignitingId={reignitingId}
-            />
-          )}
+              {/* Tab Panel: Forgotten */}
+              {activeTab === "forgotten" && (
+                <ForgottenMemories
+                  memories={forgottenMemories}
+                  onInspect={(id) => setActiveMemoryId(id)}
+                  onReignite={(id) => void handleReigniteCold(id)}
+                  reignitingId={reignitingId}
+                />
+              )}
+            </motion.div>
+          </div>
         </section>
       </div>
 

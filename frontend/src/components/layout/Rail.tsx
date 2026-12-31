@@ -30,97 +30,88 @@ export function Rail({
   return (
     <aside
       aria-label="Primary navigation"
-      className={cn(
-        "archival-rail fixed inset-y-0 left-0 z-[45] hidden w-[68px] flex-col items-center border-r border-[#03122B]/15 bg-white/90 px-2.5 pb-4 pt-4 shadow-[1px_0_18px_-12px_rgba(3,18,43,0.2)] backdrop-blur-xl transition-opacity duration-200 dark:border-[#E2D1BD]/15 dark:bg-[#03122B]/95 lg:flex",
-        immersive ? "opacity-95" : "opacity-100"
-      )}
+      className={cn("shell-rail", immersive && "is-immersive")}
     >
       <Link
         to="/"
-        className="grid h-10 w-10 select-none place-items-center rounded-[10px] border border-[#03122B]/15 bg-[#FAF6EF] shadow-sm transition-[transform,border-color] duration-200 ease-out-expo hover:border-[#8C6D3F]/50 active:scale-[0.96] dark:border-[#E2D1BD]/15 dark:bg-[#07172E] dark:hover:border-[#C8A97E]/50 touch-manipulation"
-        aria-label="Back to landing page"
-        title="ContextOS Home"
+        className="shell-rail-mark"
+        aria-label="ContextOS home"
+        title="ContextOS home"
       >
-        <Logo size={22} />
+        <Logo size={26} />
       </Link>
 
-      <div className="mt-4 h-px w-7 bg-[#03122B]/10 dark:bg-[#E2D1BD]/15" />
+      <div className="shell-rail-rule" aria-hidden="true" />
 
-      <nav className="mt-5 flex flex-1 flex-col items-center justify-center gap-1.5">
+      <nav aria-label="Workspace" className="shell-rail-nav">
         {NAV_ITEMS.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
-            className="group relative flex"
-            aria-label={item.label}
+            className={({ isActive }) =>
+              cn("shell-rail-link", isActive && "is-active")
+            }
           >
             {({ isActive }) => (
-              <span
-                className={cn(
-                  "relative grid h-10 w-10 select-none place-items-center rounded-[10px] transition-[colors,transform] duration-150 ease-out-expo active:scale-[0.96] touch-manipulation",
-                  isActive
-                    ? "text-[#FAF6EF] dark:text-[#020D24]"
-                    : "text-[#475569] hover:bg-[#03122B]/[0.06] hover:text-[#03122B] dark:text-[#C4B8A6] dark:hover:bg-[#F4EFE6]/[0.08] dark:hover:text-[#F4EFE6]"
-                )}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="rail-active-pill"
-                    transition={reduced ? { duration: 0 } : SPRING_CRISP}
-                    className="absolute inset-0 rounded-[10px] bg-[#03122B] shadow-sm dark:bg-[#F4EFE6]"
-                  />
-                )}
-                <span className="relative z-10">
-                  <Icon name={item.icon} size={18} />
+              <>
+                {isActive &&
+                  (reduced ? (
+                    <span aria-hidden="true" className="shell-rail-pill" />
+                  ) : (
+                    <motion.span
+                      layoutId="rail-active-pill"
+                      aria-hidden="true"
+                      transition={SPRING_CRISP}
+                      className="shell-rail-pill"
+                    />
+                  ))}
+                <span className="shell-rail-icon">
+                  <Icon name={item.icon} size={19} />
                 </span>
-                <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg border border-[#03122B]/15 bg-[#FAF6EF] px-2.5 py-1 text-[12px] font-medium text-[#03122B] opacity-0 shadow-md transition-opacity duration-150 dark:border-[#E2D1BD]/20 dark:bg-[#07172E] dark:text-[#F4EFE6] [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100">
-                  {item.label}
-                </span>
-              </span>
+                <span className="shell-rail-tip">{item.label}</span>
+              </>
             )}
           </NavLink>
         ))}
       </nav>
 
-      <div className="mt-auto flex flex-col items-center gap-1.5">
+      <div className="shell-rail-foot">
         {onOpenSearch && !searchDisabled && (
           <button
             type="button"
             onClick={onOpenSearch}
             aria-label="Quick search (⌘K)"
-            className="group relative grid h-10 w-10 select-none place-items-center rounded-[10px] text-[#475569] transition-[colors,transform] duration-150 ease-out-expo hover:bg-[#03122B]/[0.06] hover:text-[#03122B] active:scale-[0.96] dark:text-[#C4B8A6] dark:hover:bg-[#F4EFE6]/[0.08] dark:hover:text-[#F4EFE6] touch-manipulation"
+            className="shell-rail-link"
           >
-            <Icon name="search" size={17} />
-            <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg border border-[#03122B]/15 bg-[#FAF6EF] px-2.5 py-1 text-[12px] font-medium text-[#03122B] opacity-0 shadow-md transition-opacity duration-150 dark:border-[#E2D1BD]/20 dark:bg-[#07172E] dark:text-[#F4EFE6] [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100">
-              Search · ⌘K
+            <span className="shell-rail-icon">
+              <Icon name="search" size={18} />
+            </span>
+            <span className="shell-rail-tip">
+              Search <kbd>⌘K</kbd>
             </span>
           </button>
         )}
 
         <NavLink
           to={ROUTES.onboarding}
-          className="group relative flex"
+          className={({ isActive }) =>
+            cn("shell-rail-link", isActive && "is-active")
+          }
           aria-label="Ignition guide"
         >
           {({ isActive }) => (
-            <span
-              className={cn(
-                "relative grid h-10 w-10 select-none place-items-center rounded-[10px] transition-[colors,transform] duration-150 ease-out-expo active:scale-[0.96] touch-manipulation",
-                isActive
-                  ? "bg-[#03122B] text-[#FAF6EF] dark:bg-[#F4EFE6] dark:text-[#020D24]"
-                  : "text-[#475569] hover:bg-[#03122B]/[0.06] hover:text-[#03122B] dark:text-[#C4B8A6] dark:hover:bg-[#F4EFE6]/[0.08] dark:hover:text-[#F4EFE6]"
-              )}
-            >
-              <Icon name="spark" size={17} />
-              <span className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg border border-[#03122B]/15 bg-[#FAF6EF] px-2.5 py-1 text-[12px] font-medium text-[#03122B] opacity-0 shadow-md transition-opacity duration-150 dark:border-[#E2D1BD]/20 dark:bg-[#07172E] dark:text-[#F4EFE6] [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100">
-                Guide
+            <>
+              {isActive && <span aria-hidden="true" className="shell-rail-pill" />}
+              <span className="shell-rail-icon">
+                <Icon name="spark" size={18} />
               </span>
-            </span>
+              <span className="shell-rail-tip">Ignition guide</span>
+            </>
           )}
         </NavLink>
 
-        <div className="my-0.5 h-px w-7 bg-[#03122B]/10 dark:bg-[#E2D1BD]/15" />
-        <ThemeToggle variant="icon" className="h-9 w-9 min-h-[36px] min-w-[36px] rounded-[10px]" />
+        <div className="shell-rail-divider" aria-hidden="true" />
+        <ThemeToggle variant="icon" className="shell-rail-theme" />
       </div>
     </aside>
   );

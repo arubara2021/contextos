@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { CortexSearch } from "../components/cortex/CortexSearch";
 import {
   CortexCanvas,
@@ -12,7 +13,12 @@ import { DocumentInspector } from "../components/cortex/DocumentInspector";
 import { GraphFilters } from "../components/cortex/GraphFilters";
 import { GraphLegend } from "../components/cortex/GraphLegend";
 import { NeuralSpinner } from "../components/shared/NeuralSpinner";
-import { CinematicReveal } from "../components/shared/MotionPrimitives";
+import { Icon } from "../components/shared/Icon";
+import { Button } from "../components/shared/Button";
+import {
+  CinematicReveal,
+  EASE_CINEMATIC,
+} from "../components/shared/MotionPrimitives";
 import { api, normalizeRelationType } from "../api";
 import { useCortexBridge, normalizeCanonical } from "../hooks/useCortexBridge";
 import { useCortexMap } from "../hooks/useCortexMap";
@@ -840,7 +846,7 @@ export function CortexPage() {
       : undefined;
 
   return (
-    <div className="cortex-root relative h-full overflow-hidden bg-[#ECE4D6] dark:bg-[#020D24]">
+    <div className="cx-root">
       <CortexCanvas
         nodes={currentNodes as GraphNode[]}
         edges={currentEdges}
@@ -865,6 +871,20 @@ export function CortexPage() {
         onConceptClick={handleConceptClick}
         onBackgroundClick={handleBackgroundClick}
       />
+
+      {!isEmpty && (
+        <div className="cx-atlas-mark" aria-hidden="true">
+          <span className="cx-atlas-seal">
+            <span className="cx-atlas-mono">M</span>
+          </span>
+          <span className="cx-atlas-copy">
+            <span className="cx-atlas-name">Memory Atlas</span>
+            <span className="cx-atlas-sub">
+              {documents.length} files · {concepts.length} memories
+            </span>
+          </span>
+        </div>
+      )}
 
       {!isEmpty && (
         <CortexToolbar
@@ -915,46 +935,73 @@ export function CortexPage() {
         />
       )}
 
+      <AnimatePresence>
+        {retrieving && (
+          <motion.div
+            key="retrieval-pill"
+            className="cx-retrieving-wrap"
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: EASE_CINEMATIC }}
+          >
+            <motion.div
+              className="cx-retrieving"
+              initial={{ y: -6, scale: 0.96 }}
+              animate={{ y: 0, scale: 1 }}
+              transition={{ duration: 0.26, ease: EASE_CINEMATIC }}
+            >
+              <span className="cx-retrieving-dot" aria-hidden="true" />
+              <span>Gathering related memories…</span>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {map.loading && !map.data && (
-        <div className="absolute inset-0 z-drawer flex flex-col items-center justify-center gap-5 bg-void/75 backdrop-blur-sm">
+        <div className="cx-veil" aria-live="polite">
           <NeuralSpinner size={52} />
-          <p className="font-mono text-[12px]  tracking-[0.01em] text-stone">
-            Mapping your memory universe
-          </p>
+          <div className="cx-veil-copy">
+            <p className="cx-veil-title">Unrolling the atlas</p>
+            <p className="cx-veil-sub">
+              Gathering files, memories and threads of connection.
+            </p>
+          </div>
         </div>
       )}
 
       {map.error && (
-        <div className="absolute inset-0 z-drawer flex items-center justify-center px-6">
-          <div className="max-w-md rounded-3xl border border-flare/30 bg-coal p-6 text-center shadow-lift">
-            <p className="font-display text-xl font-semibold text-bone">
-              Cortex failed to load
-            </p>
-            <p className="mt-2 text-sm text-stone">{map.error}</p>
-            <button
-              type="button"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-ember-deep/35 bg-ember px-4.5 text-[14px] font-semibold text-on-accent shadow-ember transition-colors duration-150 hover:bg-ember-hi mt-5"
+        <div className="cx-veil cx-veil--error">
+          <div className="cx-error-card" role="alert">
+            <p className="cx-error-title">The atlas wouldn’t open.</p>
+            <p className="cx-error-copy">{map.error}</p>
+            <Button
+              variant="primary"
+              className="cx-error-btn"
               onClick={() => void map.refetch()}
+              icon={<Icon name="refresh" size={15} />}
             >
               Retry
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {isEmpty && (
-        <div className="absolute inset-0 z-drawer flex items-center justify-center overflow-hidden px-6 pb-[calc(88px_+_env(safe-area-inset-bottom))] lg:pb-0">
-          <CinematicReveal className="relative z-10 max-w-lg text-center">
-            <p className="font-mono text-[12px] font-medium  tracking-[0.01em] text-ember">
-              Tabula rasa
-            </p>
-            <h2 className="mt-3 font-display text-[clamp(30px,6vw,52px)] font-semibold leading-[1.06] tracking-[-0.028em] text-bone text-balance">
-              Your mind is <span className="text-ember">empty.</span>
+        <div className="cx-empty-wrap">
+          <CinematicReveal className="cx-empty">
+            <p className="cx-empty-kicker">Tabula rasa</p>
+            <h2 className="cx-empty-title">
+              Your mind is <em>empty.</em>
             </h2>
-            <p className="mx-auto mt-4 max-w-sm text-[15px] leading-relaxed text-stone">
-              Upload a document and it becomes a living memory node. Every file connects to your core, and every concept inside it can grow relationships.
+            <p className="cx-empty-copy">
+              Upload a document and it becomes a living memory node. Every file
+              connects to your core, and every concept inside it can grow
+              relationships.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
+            <div className="cx-empty-actions">
               <Link to={ROUTES.archive} className="btn-orbit btn-orbit--primary">
                 Feed it a document
               </Link>

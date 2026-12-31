@@ -81,25 +81,23 @@ export function ModelSelector({
   const compactLabel = label.replace(/^Amazon\s+/i, "");
 
   const listContent = empty ? (
-    <div className="flex flex-col items-center gap-3 px-6 py-8 text-center">
+    <div className="dive-model-empty">
       <span
         className={cn(
-          "grid h-10 w-10 place-items-center rounded-[12px] border",
-          isOffline
-            ? "border-[#B4233C]/30 bg-[#B4233C]/10 text-[#B4233C] dark:border-[#F28496]/35 dark:bg-[#F28496]/10 dark:text-[#F28496]"
-            : "border-[#03122B]/15 bg-[#F4EEE4] text-[#344156] dark:border-[#E2D1BD]/15 dark:bg-[#0F2547] dark:text-[#C8BFAE]"
+          "dive-model-empty-icon",
+          isOffline && "is-offline"
         )}
       >
         <Icon name={isOffline ? "refresh" : "spark"} size={16} />
       </span>
-      <p className="text-[13.5px] font-semibold text-[#03122B] dark:text-[#F4EFE6]">
+      <p className="dive-model-empty-title">
         {isOffline
           ? "No engines reachable"
           : isConnecting
             ? "Reaching the archive"
             : "No engines configured"}
       </p>
-      <p className="max-w-[240px] text-[12.5px] leading-relaxed text-[#344156] dark:text-[#C8BFAE]">
+      <p className="dive-model-empty-text">
         {isOffline
           ? "The backend is offline or still booting. Real engines appear the moment it answers."
           : isConnecting
@@ -108,7 +106,7 @@ export function ModelSelector({
       </p>
     </div>
   ) : (
-    <div className="divide-y divide-[#03122B]/10 dark:divide-[#E2D1BD]/10">
+    <div className="dive-model-list">
       {models.map((model) => {
         const selected = model.key === (activeKey ?? defaultKey);
         const isDefault = model.key === defaultKey;
@@ -118,53 +116,26 @@ export function ModelSelector({
             type="button"
             role="option"
             aria-selected={selected}
-            className={cn(
-              "flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left transition-colors touch-manipulation",
-              selected
-                ? "bg-[#8C652D]/10 dark:bg-[#C8A97E]/15"
-                : "hover:bg-[#F7F2EA] dark:hover:bg-[#0F2547]"
-            )}
+            className={cn("dive-model-opt", selected && "is-selected")}
             onClick={() => {
               onSelect(model.key);
               setOpen(false);
             }}
           >
-            <span
-              className={cn(
-                "h-2 w-2 flex-none rounded-full",
-                selected
-                  ? "bg-[#8C652D] dark:bg-[#C8A97E]"
-                  : "bg-[#03122B]/20 dark:bg-[#E2D1BD]/25"
-              )}
-            />
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2">
-                <span
-                  className={cn(
-                    "truncate text-[13.5px] font-medium",
-                    selected
-                      ? "text-[#03122B] dark:text-[#F4EFE6]"
-                      : "text-[#344156] dark:text-[#C8BFAE]"
-                  )}
-                >
-                  {model.displayName}
-                </span>
+            <span className="dive-model-dot-opt" aria-hidden="true" />
+            <span className="dive-model-opt-body">
+              <span className="dive-model-opt-row">
+                <span className="dive-model-opt-name">{model.displayName}</span>
                 {isDefault && (
-                  <span className="rounded-full border border-[#03122B]/15 bg-[#F7F2EA] px-2 py-0.5 text-[11px] font-medium text-[#525B6C] dark:border-[#E2D1BD]/20 dark:bg-[#051329] dark:text-[#9E9487]">
-                    Default
-                  </span>
+                  <span className="dive-model-default">Default</span>
                 )}
               </span>
-              <span className="mt-0.5 block text-[12px] text-[#525B6C] tabular-nums dark:text-[#9E9487]">
+              <span className="dive-model-opt-sub">
                 {model.provider} · {model.maxTokens.toLocaleString()} tok
               </span>
             </span>
             {selected && (
-              <Icon
-                name="check"
-                size={14}
-                className="flex-none text-[#8C652D] dark:text-[#C8A97E]"
-              />
+              <Icon name="check" size={14} className="dive-model-check" />
             )}
           </button>
         );
@@ -173,15 +144,10 @@ export function ModelSelector({
   );
 
   return (
-    <div className="relative" ref={rootRef}>
+    <div className={cn("dive-model", open && "is-open")} ref={rootRef}>
       <button
         type="button"
-        className={cn(
-          "inline-flex h-9 items-center gap-1.5 rounded-[10px] border px-2.5 text-[12px] font-medium transition-[transform,border-color,background-color] duration-150 ease-out-expo active:scale-[0.97] touch-manipulation md:gap-2 md:px-3 md:text-[12.5px]",
-          open
-            ? "border-[#8C652D]/45 bg-[#8C652D]/10 text-[#03122B] dark:border-[#C8A97E]/45 dark:bg-[#C8A97E]/15 dark:text-[#F4EFE6]"
-            : "border-[#03122B]/15 bg-white text-[#03122B] hover:border-[#8C652D]/35 hover:bg-[#FCF9F4] dark:border-[#E2D1BD]/20 dark:bg-[#0A1D3A] dark:text-[#F4EFE6] dark:hover:border-[#C8A97E]/35 dark:hover:bg-[#0F2547]"
-        )}
+        className="dive-model-btn"
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -190,38 +156,32 @@ export function ModelSelector({
       >
         <span
           className={cn(
-            "hidden h-1.5 w-1.5 flex-none rounded-full sm:inline-block",
+            "dive-model-dot",
             isOffline
-              ? "bg-[#B4233C] dark:bg-[#F28496]"
+              ? "is-offline"
               : isConnecting
-                ? "bg-[#525B6C] dark:bg-[#9E9487]"
-                : "bg-[#8C652D] dark:bg-[#C8A97E]"
+                ? "is-connecting"
+                : null
           )}
+          aria-hidden="true"
         />
         <span
           className={cn(
-            "max-w-[92px] truncate sm:hidden",
-            isOffline && "text-[#B4233C] dark:text-[#F28496]"
+            "dive-model-name dive-model-short",
+            isOffline && "is-offline"
           )}
         >
           {compactLabel}
         </span>
         <span
           className={cn(
-            "hidden max-w-[160px] truncate sm:inline",
-            isOffline && "text-[#B4233C] dark:text-[#F28496]"
+            "dive-model-name dive-model-long",
+            isOffline && "is-offline"
           )}
         >
           {label}
         </span>
-        <Icon
-          name="chevron"
-          size={12}
-          className={cn(
-            "flex-none text-[#525B6C] transition-transform duration-150 dark:text-[#9E9487]",
-            open && "rotate-180 text-[#8C652D] dark:text-[#C8A97E]"
-          )}
-        />
+        <Icon name="chevron" size={12} className="dive-model-chevron" />
       </button>
 
       <AnimatePresence>
@@ -239,14 +199,10 @@ export function ModelSelector({
             }
             style={{ transformOrigin: "top right" }}
             transition={{ duration: reduced ? 0.08 : 0.16, ease: EASE_CINEMATIC }}
-            className="absolute right-0 top-[calc(100%+8px)] z-[62] flex max-h-[min(440px,62vh)] w-[290px] flex-col overflow-hidden rounded-[14px] border border-[#03122B]/15 bg-white shadow-[0_18px_42px_-16px_rgba(3,18,43,0.28)] dark:border-[#E2D1BD]/20 dark:bg-[#0A1D3A] dark:shadow-[0_20px_48px_-14px_rgba(0,4,14,0.85)]"
+            className="dive-model-menu"
           >
-            <p className="border-b border-[#03122B]/10 px-4 py-2.5 text-[12px] font-medium text-[#525B6C] dark:border-[#E2D1BD]/10 dark:text-[#9E9487]">
-              Reasoning engine
-            </p>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-              {listContent}
-            </div>
+            <p className="dive-model-menu-head">Reasoning engine</p>
+            {listContent}
           </motion.div>
         )}
       </AnimatePresence>
@@ -260,8 +216,11 @@ export function ModelSelector({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: reduced ? 0.08 : 0.18, ease: EASE_CINEMATIC }}
-                className="fixed inset-0 z-[68] bg-[#020D24]/45 dark:bg-black/60"
+                transition={{
+                  duration: reduced ? 0.08 : 0.18,
+                  ease: EASE_CINEMATIC,
+                }}
+                className="dive-sheet-scrim"
                 onClick={() => setOpen(false)}
                 aria-hidden="true"
               />
@@ -281,30 +240,23 @@ export function ModelSelector({
                 dragConstraints={{ top: 0, bottom: 0 }}
                 dragElastic={{ top: 0.06, bottom: 0.45 }}
                 onDragEnd={handleDragEnd}
-                className="fixed inset-x-0 bottom-0 z-[70] flex max-h-[72vh] flex-col overflow-hidden rounded-t-[22px] border-t border-[#03122B]/15 bg-white pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-18px_40px_-16px_rgba(3,18,43,0.32)] dark:border-[#E2D1BD]/20 dark:bg-[#0A1D3A]"
+                className="dive-sheet"
               >
-                <div className="flex flex-none cursor-grab justify-center pb-1 pt-2.5 active:cursor-grabbing">
-                  <span
-                    className="h-1 w-10 rounded-full bg-[#03122B]/20 dark:bg-[#E2D1BD]/25"
-                    aria-hidden="true"
-                  />
+                <div className="dive-sheet-grabber" aria-hidden="true">
+                  <span />
                 </div>
-                <div className="flex items-center justify-between border-b border-[#03122B]/10 px-4 py-2.5 dark:border-[#E2D1BD]/10">
-                  <p className="text-[13px] font-semibold text-[#03122B] dark:text-[#F4EFE6]">
-                    Reasoning engine
-                  </p>
+                <div className="dive-sheet-head">
+                  <p className="dive-sheet-title">Reasoning engine</p>
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
-                    className="grid h-9 w-9 place-items-center rounded-[10px] text-[#344156] active:scale-[0.95] dark:text-[#C8BFAE]"
+                    className="dive-sheet-close"
                     aria-label="Close model selector"
                   >
                     <Icon name="close" size={15} />
                   </button>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                  {listContent}
-                </div>
+                <div className="dive-sheet-body">{listContent}</div>
               </motion.div>
             )}
           </AnimatePresence>,

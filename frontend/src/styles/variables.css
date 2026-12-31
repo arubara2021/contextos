@@ -1,188 +1,191 @@
 /* ==========================================================================
-   ContextOS Design System — "Midnight Felt & Parchment"
-   Deep felt navy canvas (#020D24 / #03122B / #07172E) paired with warm
-   parchment cream (#E2D1BD / #C4B8A6). Dark navy default + warm parchment
-   light mode. Colour tokens expose RGB triplets so Tailwind alpha modifiers
-   adapt automatically.
+   ContextOS — The Lamplit Archive
+   Reading Room (light) · After Hours (dark)
+   Role-based semantic tokens. RGB companions power Tailwind alpha modifiers.
    ========================================================================== */
 
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
 
-  /* --- Core RGB triplets (Light: Warm Parchment & Deep Navy) --- */
-  --bg-canvas-rgb: 239 231 218;
-  --bg-canvas-2-rgb: 226 209 189;
-  --bg-surface-1-rgb: 250 246 239;
-  --bg-surface-2-rgb: 245 239 228;
-  --bg-surface-3-rgb: 234 225 211;
-  --bg-surface-4-rgb: 221 209 190;
+  /* ---- Semantic surfaces ---- */
+  --bg-canvas: #f1ebdd;
+  --bg-canvas-rgb: 241 235 221;
+  --bg-canvas-2: #e8dfcd;
+  --bg-canvas-2-rgb: 232 223 205;
+  --bg-surface: #f8f3e9;
+  --bg-surface-rgb: 248 243 233;
+  --bg-elevated: #fcf8f0;
+  --bg-elevated-rgb: 252 248 240;
+  --bg-raised: #f4eee2;
+  --bg-raised-rgb: 244 238 226;
+  --bg-recessed: #e6dcc9;
+  --bg-recessed-rgb: 230 220 201;
+  --bg-inverse: #16231f;
+  --bg-inverse-rgb: 22 35 31;
 
-  --fg-primary-rgb: 3 18 43;
-  --fg-secondary-rgb: 42 57 80;
-  --fg-faint-rgb: 72 81 100;
+  /* Legacy surface aliases (kept coherent during migration) */
+  --bg-surface-1-rgb: var(--bg-surface-rgb);
+  --bg-surface-2-rgb: var(--bg-elevated-rgb);
+  --bg-surface-3-rgb: var(--bg-raised-rgb);
+  --bg-surface-4-rgb: var(--bg-recessed-rgb);
 
-  --accent-primary-rgb: 29 79 255;
-  --accent-hi-rgb: 76 112 255;
-  --accent-deep-rgb: 14 51 196;
+  /* Constant materials (do not flip with theme) */
+  --paper-rgb: 244 239 230;
+  --night-rgb: 16 22 20;
+  --gold-ink-rgb: 26 24 18;
 
-  --accent-2-rgb: 54 92 0;
-  --accent-2-hi-rgb: 92 138 6;
-  --accent-2-deep-rgb: 39 68 0;
+  /* ---- Semantic text ---- */
+  --text-primary: #1d221e;
+  --fg-primary-rgb: 29 34 30;
+  --text-secondary: #4c534d;
+  --fg-secondary-rgb: 76 83 77;
+  --text-tertiary: #5f665f;
+  --fg-faint-rgb: 95 102 95;
 
-  --signal-rgb: 180 232 32;
+  /* ---- Borders & hairlines ---- */
+  --border-subtle: #d8d0c0;
+  --border-subtle-rgb: 216 208 192;
+  --border-strong: #b9af9c;
+  --border-strong-rgb: 185 175 156;
+  --border-control: #847f70;
+  --line-rgb: 48 42 32;
+  --shadow-rgb: 42 34 22;
 
-  --critical-rgb: 220 38 74;
-  --warn-rgb: 181 105 0;
-  --success-rgb: 12 143 98;
-  --on-accent-rgb: 250 246 239;
+  /* ---- Brand & accents ---- */
+  --brand-primary: #1f5a4f;
+  --brand-primary-rgb: 31 90 79;
+  --brand-primary-hover: #174a41;
+  --brand-primary-hover-rgb: 23 74 65;
+  --brand-primary-deep: #103b34;
+  --brand-primary-deep-rgb: 16 59 52;
+  --brand-on-primary: #f8f3e9;
+  --on-accent-rgb: 248 243 233;
+  --accent-refined: #7a4e18;
+  --accent-refined-rgb: 122 78 24;
+  --accent-refined-hi: #96642a;
+  --accent-refined-hi-rgb: 150 100 42;
+  --accent-refined-deep: #5f3b10;
+  --accent-refined-deep-rgb: 95 59 16;
+  --accent-refined-soft: #f1e4cf;
 
-  --line-rgb: 3 18 43;
-  --shadow-rgb: 2 13 36;
+  /* Legacy accent aliases */
+  --accent-primary-rgb: var(--brand-primary-rgb);
+  --accent-hi-rgb: 46 112 99;
+  --accent-deep-rgb: var(--brand-primary-deep-rgb);
+  --accent-2-rgb: var(--accent-refined-rgb);
+  --accent-2-hi-rgb: 150 100 42;
+  --accent-2-deep-rgb: 95 59 16;
+  --signal-rgb: 122 78 24;
 
-  /* --- Resolved surface & foreground tokens --- */
-  --void: rgb(var(--bg-canvas-rgb));
-  --void-2: rgb(var(--bg-canvas-2-rgb));
-  --coal: rgb(var(--bg-surface-1-rgb));
-  --soot: rgb(var(--bg-surface-2-rgb));
-  --bark: rgb(var(--bg-surface-3-rgb));
-  --bone: rgb(var(--fg-primary-rgb));
-  --stone: rgb(var(--fg-secondary-rgb));
-  --faint: rgb(var(--fg-faint-rgb));
-  --on-accent: rgb(var(--on-accent-rgb));
+  /* ---- Semantic states ---- */
+  --state-success: #2e684c;
+  --success-rgb: 46 104 76;
+  --state-success-soft: #e4eee6;
+  --state-warning: #855811;
+  --warn-rgb: 133 88 17;
+  --state-warning-soft: #f5ead4;
+  --state-danger: #963c3c;
+  --critical-rgb: 150 60 60;
+  --state-danger-soft: #f6e3e0;
+  --state-info: #365b70;
+  --state-info-rgb: 54 91 112;
+  --state-info-soft: #e3ecf0;
+  --state-forgotten: #6f7469;
+  --forgotten-rgb: 111 116 105;
 
-  --surface-0: rgb(var(--bg-canvas-2-rgb));
-  --surface-1: rgb(var(--bg-surface-1-rgb));
-  --surface-2: rgb(var(--bg-surface-2-rgb));
-  --surface-3: rgb(var(--bg-surface-3-rgb));
-  --surface-4: rgb(var(--bg-surface-4-rgb));
+  /* ---- Concept ink palette (never colour-only) ---- */
+  --concept-decision: #1f5a4f;
+  --concept-problem: #963c3c;
+  --concept-fact: #2e684c;
+  --concept-code: #6b5a1e;
+  --concept-entity: #8a5a1b;
+  --concept-event: #365b70;
+  --concept-preference: #6f4a7a;
 
-  /* --- Borders & hairlines --- */
-  --line: rgb(var(--line-rgb) / 0.11);
-  --line-strong: rgb(var(--line-rgb) / 0.19);
-  --line-ember: rgb(var(--accent-primary-rgb) / 0.38);
-  --line-mineral: rgb(var(--accent-2-rgb) / 0.42);
-  --line-flare: rgb(var(--critical-rgb) / 0.4);
-  --line-signal: rgb(var(--signal-rgb) / 0.55);
-
-  --border-soft: rgb(var(--line-rgb) / 0.075);
-  --border-medium: rgb(var(--line-rgb) / 0.15);
-  --border-strong: rgb(var(--line-rgb) / 0.25);
-  --border-focus: rgb(var(--accent-primary-rgb) / 0.66);
-
-  --text-primary: rgb(var(--fg-primary-rgb));
-  --text-secondary: rgb(var(--fg-secondary-rgb));
-  --text-faint: rgb(var(--fg-faint-rgb));
-
-  /* --- Accent aliases (legacy semantic names kept in sync) --- */
-  --ember: rgb(var(--accent-primary-rgb));
-  --ember-hi: rgb(var(--accent-hi-rgb));
-  --ember-deep: rgb(var(--accent-deep-rgb));
-  --ember-faint: rgb(var(--accent-primary-rgb) / 0.08);
-  --ember-glow: rgb(var(--accent-primary-rgb) / 0.26);
-
-  --flare: rgb(var(--critical-rgb));
-  --flare-glow: rgb(var(--critical-rgb) / 0.24);
-
-  --mineral: rgb(var(--accent-2-rgb));
-  --mineral-hi: rgb(var(--accent-2-hi-rgb));
-  --mineral-deep: rgb(var(--accent-2-deep-rgb));
-  --mineral-faint: rgb(var(--accent-2-rgb) / 0.1);
-  --mineral-glow: rgb(var(--accent-2-rgb) / 0.25);
-
-  --signal: rgb(var(--signal-rgb));
-  --signal-faint: rgb(var(--signal-rgb) / 0.18);
-
-  --warn: rgb(var(--warn-rgb));
-  --moss: rgb(var(--success-rgb));
-
-  /* --- Glass & technical panels --- */
-  --glass-bg: linear-gradient(165deg, rgb(250 246 239 / 0.88), rgb(234 225 211 / 0.74));
-  --glass-border: rgb(var(--line-rgb) / 0.13);
+  /* ---- Focus, scrim, glass ---- */
+  --focus-ring: #1f5a4f;
+  --scrim-bg: rgb(22 30 26 / 0.46);
+  --glass-bg: linear-gradient(165deg, rgb(252 248 240 / 0.86), rgb(243 236 223 / 0.72));
+  --glass-border: rgb(29 34 30 / 0.1);
   --glass-blur: 18px;
-  --glass-radius: 18px;
-  --glass-highlight: inset 0 1px 0 rgb(255 252 246 / 0.82);
+  --glass-radius: 16px;
+  --glass-highlight: inset 0 1px 0 rgb(255 252 245 / 0.8);
 
-  /* --- Layered instrument elevation --- */
-  --shadow-soft: 0 1px 2px rgb(var(--shadow-rgb) / 0.06), 0 10px 24px -16px rgb(var(--shadow-rgb) / 0.26);
-  --shadow-lift: 0 2px 6px rgb(var(--shadow-rgb) / 0.07), 0 28px 56px -24px rgb(var(--shadow-rgb) / 0.36);
-  --shadow-ember: 0 1px 2px rgb(var(--accent-primary-rgb) / 0.24), 0 12px 26px -12px rgb(var(--accent-primary-rgb) / 0.52);
-  --shadow-ember-lg: 0 4px 12px rgb(var(--accent-primary-rgb) / 0.2), 0 26px 48px -20px rgb(var(--accent-primary-rgb) / 0.46);
-  --shadow-mineral: 0 1px 2px rgb(var(--accent-2-rgb) / 0.16), 0 12px 26px -14px rgb(var(--accent-2-rgb) / 0.36);
-  --shadow-hairline: inset 0 1px 0 rgb(255 255 255 / 0.8);
+  /* ---- Elevation (declared once per tier) ---- */
+  --shadow-soft: 0 1px 2px rgb(var(--shadow-rgb) / 0.05), 0 12px 28px -20px rgb(var(--shadow-rgb) / 0.3);
+  --shadow-lift: 0 2px 6px rgb(var(--shadow-rgb) / 0.07), 0 30px 64px -28px rgb(var(--shadow-rgb) / 0.38);
+  --shadow-hairline: inset 0 1px 0 rgb(255 252 246 / 0.72);
+  --shadow-ember: 0 1px 2px rgb(var(--brand-primary-rgb) / 0.24), 0 14px 28px -16px rgb(var(--brand-primary-rgb) / 0.45);
+  --shadow-ember-lg: 0 6px 16px rgb(var(--shadow-rgb) / 0.12), 0 28px 52px -22px rgb(var(--brand-primary-rgb) / 0.38);
+  --shadow-mineral: 0 1px 2px rgb(var(--accent-refined-rgb) / 0.18), 0 14px 28px -16px rgb(var(--accent-refined-rgb) / 0.32);
 
-  --glow-ember: var(--shadow-ember);
-  --glow-ember-lg: var(--shadow-ember-lg);
-  --glow-mineral: var(--shadow-mineral);
-  --glow-flare: 0 8px 22px -10px rgb(var(--critical-rgb) / 0.3);
-  --glow-signal: 0 0 0 4px rgb(var(--signal-rgb) / 0.22), 0 10px 28px -10px rgb(var(--signal-rgb) / 0.5);
+  /* ---- Type ---- */
+  --font-display: "Newsreader Variable", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-body: "Instrument Sans Variable", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
 
-  /* --- Typography: Space Grotesk + DM Sans + IBM Plex Mono --- */
-  --font-display: "Space Grotesk", "Avenir Next", "Segoe UI", system-ui, sans-serif;
-  --font-body: "DM Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
-
-  /* --- Motion: snappy instrument family --- */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* ---- Motion ---- */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-cinematic: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-micro: 200ms;
+  --motion-fast: 180ms;
+  --motion-base: 240ms;
+  --motion-slow: 320ms;
+  --motion-sheet: 420ms;
+  --motion-cinematic: 780ms;
 
-  --motion-instant: 90ms;
-  --motion-fast: 150ms;
-  --motion-base: 220ms;
-  --motion-slow: 340ms;
-  --motion-slower: 560ms;
-  --motion-sheet: 340ms;
-  --motion-camera: 420ms;
-
-  /* --- Shape & blur --- */
+  /* ---- Shape ---- */
+  --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
   --radius-xl: 18px;
-  --radius-2xl: 22px;
-  --radius-3xl: 26px;
-  --radius-auth: 22px;
-  --radius-card: 18px 5px 18px 5px;
-  --radius-chip: 10px 3px 10px 3px;
-
+  --radius-2xl: 24px;
+  --radius-3xl: 28px;
+  --radius-auth: 20px;
+  --radius-card: 14px;
+  --radius-chip: 8px;
+  --radius-plate: 6px;
   --blur-sm: 8px;
-  --blur-md: 14px;
-  --blur-lg: 22px;
+  --blur-md: 16px;
+  --blur-lg: 24px;
 
-  /* --- Layout dimensions --- */
-  --rail-width: 72px;
-  --hud-height: 64px;
-  --topbar-height: 64px;
-  --dock-height: 64px;
-  --dock-offset: calc(var(--dock-height) + env(safe-area-inset-bottom, 0px));
-  --nav-h: 72px;
-
-  --auth-max-width: 540px;
-  --auth-panel-max: 620px;
-
+  /* ---- Layout ---- */
+  --rail-width: 76px;
+  --hud-height: 68px;
+  --topbar-height: 68px;
+  --dock-height: 62px;
+  --dock-offset: calc(var(--dock-height) + env(safe-area-inset-bottom, 0px) + 14px);
+  --nav-h: 68px;
+  --auth-max-width: 560px;
+  --auth-panel-max: 640px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --kb: 0px;
   --vv-h: 100dvh;
   --vv-top: 0px;
+  --content-max: 1280px;
 
+  /* ---- Cortex chrome ---- */
   --cortex-gap: 16px;
-  --cortex-toolbar-height: 54px;
-  --cortex-toolbar-top: calc(80px + env(safe-area-inset-top, 0px));
-  --cortex-status-height: 36px;
-  --cortex-control-pill-height: 50px;
+  --cortex-toolbar-height: 52px;
+  --cortex-toolbar-top: calc(76px + env(safe-area-inset-top, 0px));
+  --cortex-status-height: 34px;
+  --cortex-control-pill-height: 46px;
   --cortex-sheet-max-height: 84vh;
   --cortex-sheet-radius: 24px;
-  --cortex-drawer-width: 420px;
+  --cortex-drawer-width: 430px;
   --cortex-popover-width: 480px;
-  --cortex-inset-top: calc(80px + env(safe-area-inset-top, 0px));
-  --cortex-inset-bottom: calc(var(--dock-offset) + 18px);
+  --cortex-inset-top: calc(76px + env(safe-area-inset-top, 0px));
+  --cortex-inset-bottom: calc(var(--dock-offset) + 16px);
 
-  /* --- Layering --- */
+  /* ---- Layering ---- */
   --z-canvas: 1;
   --z-dive: 30;
   --z-hud: 40;
@@ -196,118 +199,182 @@
   --z-command: 66;
   --z-toast: 70;
 
-  --content-max: 1240px;
-
-  /* --- Ambient backdrop: warm parchment with subtle navy depth --- */
+  /* ---- Atmosphere: lamplight & paper ---- */
   --ambient-bg:
-    radial-gradient(1100px 640px at 84% -8%, rgb(255 250 242 / 0.5), transparent 62%),
-    radial-gradient(880px 580px at 2% 20%, rgb(226 209 189 / 0.48), transparent 58%),
-    radial-gradient(960px 620px at 50% 112%, rgb(3 18 43 / 0.06), transparent 64%),
-    linear-gradient(180deg, #f4eee4 0%, rgb(var(--bg-canvas-rgb)) 48%, rgb(var(--bg-canvas-2-rgb)) 100%);
-  --scrim-bg: rgb(2 13 36 / 0.48);
-  --noise-opacity: 0.45;
-  --noise-blend: multiply;
-  --panel-bg: linear-gradient(180deg, rgb(var(--bg-surface-1-rgb)) 0%, rgb(var(--bg-surface-2-rgb) / 0.82) 100%);
-  --input-bg: rgb(var(--bg-surface-1-rgb));
-  --rail-bg: linear-gradient(180deg, rgb(250 246 239 / 0.92) 0%, rgb(234 225 211 / 0.94) 100%);
-  --topbar-bg: rgb(245 239 228 / 0.8);
-  --btn-primary-bg: linear-gradient(180deg, #0b2144 0%, #03122b 100%);
-  --btn-primary-hover: linear-gradient(180deg, #133161 0%, #071b3b 100%);
-  --btn-primary-fg: #faf6ef;
-  --accent-chip-bg: rgb(var(--accent-primary-rgb) / 0.08);
-  --scrollbar-thumb: rgb(var(--fg-secondary-rgb) / 0.28);
-  --scrollbar-thumb-hover: rgb(var(--accent-primary-rgb) / 0.54);
-  --grid-line: rgb(var(--line-rgb) / 0.05);
-  --cortex-vignette: radial-gradient(circle at 50% 50%, transparent 56%, rgb(196 184 166 / 0.42) 100%);
+    radial-gradient(1100px 700px at 82% -10%, rgb(255 249 236 / 0.9), transparent 62%),
+    radial-gradient(900px 620px at -6% 18%, rgb(214 195 164 / 0.38), transparent 60%),
+    radial-gradient(1000px 640px at 52% 116%, rgb(31 90 79 / 0.08), transparent 64%),
+    linear-gradient(180deg, #f5efe3 0%, var(--bg-canvas) 46%, #ebe2d1 100%);
+  --lamplight: radial-gradient(620px 420px at 72% 8%, rgb(232 194 126 / 0.24), transparent 68%);
+  --panel-bg: linear-gradient(180deg, rgb(var(--bg-elevated-rgb)) 0%, rgb(var(--bg-surface-rgb)) 100%);
+  --input-bg: rgb(var(--bg-elevated-rgb));
+  --rail-bg: linear-gradient(180deg, rgb(248 243 233 / 0.92) 0%, rgb(235 226 211 / 0.94) 100%);
+  --topbar-bg: rgb(248 243 233 / 0.82);
+  --btn-primary-bg: linear-gradient(180deg, #26685b 0%, #1b5247 100%);
+  --btn-primary-hover: linear-gradient(180deg, #2c7566 0%, #1f5a4f 100%);
+  --btn-primary-fg: #f8f3e9;
+  --accent-chip-bg: rgb(var(--brand-primary-rgb) / 0.08);
+  --scrollbar-thumb: rgb(var(--fg-secondary-rgb) / 0.26);
+  --scrollbar-thumb-hover: rgb(var(--brand-primary-rgb) / 0.55);
+  --grid-line: rgb(var(--line-rgb) / 0);
+  --cortex-vignette: radial-gradient(circle at 50% 48%, transparent 52%, rgb(150 130 96 / 0.26) 100%);
+  --noise-opacity: 0;
+  --noise-blend: soft-light;
 }
 
-/* --- Dark Mode (Default): Hebbia-inspired Deep Felt Navy & Warm Cream --- */
 :root[data-theme="dark"],
 :root.dark {
   color-scheme: dark;
 
-  --bg-canvas-rgb: 2 13 36;
-  --bg-canvas-2-rgb: 1 9 26;
-  --bg-surface-1-rgb: 7 23 46;
-  --bg-surface-2-rgb: 11 30 59;
-  --bg-surface-3-rgb: 17 40 75;
-  --bg-surface-4-rgb: 26 53 94;
+  --bg-canvas: #101614;
+  --bg-canvas-rgb: 16 22 20;
+  --bg-canvas-2: #0a0f0d;
+  --bg-canvas-2-rgb: 10 15 13;
+  --bg-surface: #161d1a;
+  --bg-surface-rgb: 22 29 26;
+  --bg-elevated: #1e2723;
+  --bg-elevated-rgb: 30 39 35;
+  --bg-raised: #25302b;
+  --bg-raised-rgb: 37 48 43;
+  --bg-recessed: #0a0f0d;
+  --bg-recessed-rgb: 10 15 13;
+  --bg-inverse: #ece6da;
+  --bg-inverse-rgb: 236 230 218;
 
-  --fg-primary-rgb: 244 239 230;
-  --fg-secondary-rgb: 196 184 166;
-  --fg-faint-rgb: 158 148 135;
+  --bg-surface-1-rgb: var(--bg-surface-rgb);
+  --bg-surface-2-rgb: var(--bg-elevated-rgb);
+  --bg-surface-3-rgb: var(--bg-raised-rgb);
+  --bg-surface-4-rgb: 45 58 52;
 
-  --accent-primary-rgb: 98 133 255;
-  --accent-hi-rgb: 142 169 255;
-  --accent-deep-rgb: 58 92 224;
+  --text-primary: #ece6da;
+  --fg-primary-rgb: 236 230 218;
+  --text-secondary: #b9b6aa;
+  --fg-secondary-rgb: 185 182 170;
+  --text-tertiary: #97988f;
+  --fg-faint-rgb: 151 152 143;
 
-  --accent-2-rgb: 204 244 79;
-  --accent-2-hi-rgb: 226 255 132;
-  --accent-2-deep-rgb: 152 190 44;
+  --border-subtle: #2b3530;
+  --border-subtle-rgb: 43 53 48;
+  --border-strong: #3e4b45;
+  --border-strong-rgb: 62 75 69;
+  --border-control: #6e7b74;
+  --line-rgb: 214 204 186;
+  --shadow-rgb: 0 3 2;
 
-  --signal-rgb: 204 244 79;
+  --brand-primary: #d6b174;
+  --brand-primary-rgb: 214 177 116;
+  --brand-primary-hover: #e5c48d;
+  --brand-primary-hover-rgb: 229 196 141;
+  --brand-primary-deep: #b48b4e;
+  --brand-primary-deep-rgb: 180 139 78;
+  --brand-on-primary: #1a1812;
+  --on-accent-rgb: 26 24 18;
+  --accent-refined: #88b3a3;
+  --accent-refined-rgb: 136 179 163;
+  --accent-refined-hi: #a3c8ba;
+  --accent-refined-hi-rgb: 163 200 186;
+  --accent-refined-deep: #699687;
+  --accent-refined-deep-rgb: 105 150 135;
+  --accent-refined-soft: #1f2d28;
 
-  --critical-rgb: 255 102 128;
-  --warn-rgb: 242 180 76;
-  --success-rgb: 62 213 154;
-  --on-accent-rgb: 2 13 36;
+  --accent-primary-rgb: var(--brand-primary-rgb);
+  --accent-hi-rgb: 229 196 141;
+  --accent-deep-rgb: 180 139 78;
+  --accent-2-rgb: var(--accent-refined-rgb);
+  --accent-2-hi-rgb: 163 200 186;
+  --accent-2-deep-rgb: 105 150 135;
+  --signal-rgb: 136 179 163;
 
-  --line-rgb: 226 209 189;
-  --shadow-rgb: 0 0 0;
+  --state-success: #7fb394;
+  --success-rgb: 127 179 148;
+  --state-success-soft: #1b2b22;
+  --state-warning: #d9aa64;
+  --warn-rgb: 217 170 100;
+  --state-warning-soft: #302618;
+  --state-danger: #e28d86;
+  --critical-rgb: 226 141 134;
+  --state-danger-soft: #31201f;
+  --state-info: #8fb3c8;
+  --state-info-rgb: 143 179 200;
+  --state-info-soft: #1c2a31;
+  --state-forgotten: #86887f;
+  --forgotten-rgb: 134 136 127;
 
-  --line: rgb(var(--line-rgb) / 0.12);
-  --line-strong: rgb(var(--line-rgb) / 0.2);
-  --line-ember: rgb(var(--accent-primary-rgb) / 0.4);
-  --line-mineral: rgb(var(--accent-2-rgb) / 0.38);
-  --line-flare: rgb(var(--critical-rgb) / 0.42);
-  --line-signal: rgb(var(--signal-rgb) / 0.46);
+  --concept-decision: #7fb3a3;
+  --concept-problem: #e28d86;
+  --concept-fact: #8fbf9f;
+  --concept-code: #d3b46a;
+  --concept-entity: #d6a166;
+  --concept-event: #92b7cc;
+  --concept-preference: #b9a0c4;
 
-  --border-soft: rgb(var(--line-rgb) / 0.08);
-  --border-medium: rgb(var(--line-rgb) / 0.15);
-  --border-strong: rgb(var(--line-rgb) / 0.24);
-  --border-focus: rgb(var(--accent-primary-rgb) / 0.66);
+  --focus-ring: #d6b174;
+  --scrim-bg: rgb(4 8 6 / 0.72);
+  --glass-bg: linear-gradient(165deg, rgb(30 39 35 / 0.8), rgb(13 19 16 / 0.86));
+  --glass-border: rgb(236 230 218 / 0.1);
+  --glass-highlight: inset 0 1px 0 rgb(236 230 218 / 0.07);
 
-  --ember-faint: rgb(var(--accent-primary-rgb) / 0.12);
-  --ember-glow: rgb(var(--accent-primary-rgb) / 0.32);
-  --flare-glow: rgb(var(--critical-rgb) / 0.3);
-  --mineral-faint: rgb(var(--accent-2-rgb) / 0.11);
-  --mineral-glow: rgb(var(--accent-2-rgb) / 0.28);
-  --signal-faint: rgb(var(--signal-rgb) / 0.14);
-
-  --glass-bg: linear-gradient(165deg, rgb(9 24 49 / 0.8), rgb(2 13 36 / 0.88));
-  --glass-border: rgb(var(--line-rgb) / 0.13);
-  --glass-highlight: inset 0 1px 0 rgb(226 209 189 / 0.07);
-
-  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.42), 0 14px 34px -20px rgb(0 4 14 / 0.8);
-  --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.48), 0 30px 64px -26px rgb(0 4 14 / 0.9);
-  --shadow-ember: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 34px -16px rgb(var(--accent-primary-rgb) / 0.45);
-  --shadow-ember-lg: 0 6px 16px rgb(0 0 0 / 0.4), 0 28px 54px -20px rgb(var(--accent-primary-rgb) / 0.42);
-  --shadow-mineral: 0 1px 2px rgb(0 0 0 / 0.38), 0 14px 32px -16px rgb(var(--accent-2-rgb) / 0.32);
-  --shadow-hairline: inset 0 1px 0 rgb(226 209 189 / 0.06);
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.38), 0 16px 36px -22px rgb(0 3 2 / 0.8);
+  --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.44), 0 34px 72px -28px rgb(0 3 2 / 0.92);
+  --shadow-hairline: inset 0 1px 0 rgb(236 230 218 / 0.06);
+  --shadow-ember: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -18px rgb(var(--brand-primary-rgb) / 0.38);
+  --shadow-ember-lg: 0 6px 18px rgb(0 0 0 / 0.42), 0 30px 58px -22px rgb(var(--brand-primary-rgb) / 0.34);
+  --shadow-mineral: 0 1px 2px rgb(0 0 0 / 0.38), 0 16px 34px -18px rgb(var(--accent-refined-rgb) / 0.28);
 
   --ambient-bg:
-    radial-gradient(1100px 680px at 78% -14%, rgb(17 40 75 / 0.62), transparent 64%),
-    radial-gradient(920px 560px at 6% 24%, rgb(226 209 189 / 0.045), transparent 58%),
-    radial-gradient(840px 540px at 50% 114%, rgb(7 23 46 / 0.72), transparent 64%),
-    linear-gradient(180deg, #03122b 0%, rgb(var(--bg-canvas-rgb)) 48%, rgb(var(--bg-canvas-2-rgb)) 100%);
-  --scrim-bg: rgb(1 6 18 / 0.72);
-  --noise-opacity: 0.52;
+    radial-gradient(1100px 720px at 78% -12%, rgb(214 177 116 / 0.11), transparent 62%),
+    radial-gradient(900px 620px at -6% 22%, rgb(136 179 163 / 0.08), transparent 60%),
+    radial-gradient(900px 600px at 54% 118%, rgb(84 120 106 / 0.1), transparent 66%),
+    linear-gradient(180deg, #131b18 0%, var(--bg-canvas) 46%, #0b110f 100%);
+  --lamplight: radial-gradient(620px 420px at 72% 8%, rgb(214 177 116 / 0.16), transparent 68%);
+  --panel-bg: linear-gradient(170deg, rgb(var(--bg-elevated-rgb)) 0%, rgb(var(--bg-surface-rgb)) 100%);
+  --input-bg: rgb(var(--bg-surface-rgb));
+  --rail-bg: linear-gradient(180deg, rgb(21 29 25 / 0.94) 0%, rgb(11 16 14 / 0.97) 100%);
+  --topbar-bg: rgb(16 22 20 / 0.8);
+  --btn-primary-bg: linear-gradient(180deg, #e3c28c 0%, #cfa869 100%);
+  --btn-primary-hover: linear-gradient(180deg, #ecd0a1 0%, #d9b57a 100%);
+  --btn-primary-fg: #1a1812;
+  --accent-chip-bg: rgb(var(--brand-primary-rgb) / 0.13);
+  --scrollbar-thumb: rgb(var(--fg-secondary-rgb) / 0.24);
+  --scrollbar-thumb-hover: rgb(var(--brand-primary-rgb) / 0.55);
+  --grid-line: rgb(var(--line-rgb) / 0);
+  --cortex-vignette: radial-gradient(circle at 50% 48%, transparent 50%, rgb(4 8 6 / 0.62) 100%);
+  --noise-opacity: 0;
   --noise-blend: soft-light;
-  --panel-bg: linear-gradient(170deg, rgb(11 30 59 / 0.94) 0%, rgb(4 16 38 / 0.96) 100%);
-  --input-bg: rgb(7 23 46 / 0.92);
-  --rail-bg: linear-gradient(180deg, rgb(5 18 42 / 0.95) 0%, rgb(2 13 36 / 0.98) 100%);
-  --topbar-bg: rgb(2 13 36 / 0.82);
-  --btn-primary-bg: linear-gradient(180deg, #fbf7f0 0%, #ede5d8 100%);
-  --btn-primary-hover: linear-gradient(180deg, #ffffff 0%, #f5efe4 100%);
-  --btn-primary-fg: #020d24;
-  --accent-chip-bg: rgb(var(--accent-primary-rgb) / 0.14);
-  --scrollbar-thumb: rgb(var(--fg-secondary-rgb) / 0.28);
-  --scrollbar-thumb-hover: rgb(var(--fg-primary-rgb) / 0.52);
-  --grid-line: rgb(var(--line-rgb) / 0.032);
-  --cortex-vignette: radial-gradient(circle at 50% 50%, transparent 54%, rgb(1 6 18 / 0.72) 100%);
 }
 
-/* Native accent-color sync */
+/* ---- Legacy alias layer (kept while older components migrate) ----
+   These resolve through the live semantic tokens, so nothing here hard-codes
+   a light or dark value. New work should use the semantic roles directly. */
+:root {
+  --void: var(--bg-canvas);
+  --coal: var(--bg-surface);
+  --soot: var(--bg-elevated);
+  --bark: var(--bg-raised);
+  --bone: var(--text-primary);
+  --stone: var(--text-secondary);
+  --faint: var(--text-tertiary);
+  --line: rgb(var(--line-rgb) / 0.1);
+  --line-strong: rgb(var(--line-rgb) / 0.2);
+  --ember: var(--brand-primary);
+  --ember-hi: var(--brand-primary-hover);
+  --ember-deep: var(--brand-primary-deep);
+  --ember-faint: rgb(var(--brand-primary-rgb) / 0.1);
+  --mineral: var(--accent-refined);
+  --mineral-hi: var(--accent-refined-hi);
+  --mineral-deep: var(--accent-refined-deep);
+  --mineral-faint: rgb(var(--accent-refined-rgb) / 0.1);
+  --signal: var(--accent-refined);
+  --flare: var(--state-danger);
+  --warn: var(--state-warning);
+  --moss: var(--state-success);
+  --surface-1: var(--bg-surface);
+  --surface-2: var(--bg-elevated);
+  --surface-3: var(--bg-raised);
+  --surface-4: var(--bg-recessed);
+  --success: var(--state-success);
+}
+
 html {
-  accent-color: rgb(var(--accent-primary-rgb));
+  accent-color: var(--brand-primary);
 }

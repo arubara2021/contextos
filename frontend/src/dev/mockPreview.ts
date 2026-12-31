@@ -398,7 +398,10 @@ export async function handleMockRequest<T>(
     const session = state.sessions.find((s) => s.sessionId === sessionId);
     if (session) {
       session.messageCount = list.length;
-      session.lastMessage = replyContent.slice(0, 120);
+      session.lastMessage = replyContent
+        .replace(/\*\*/g, "")
+        .replace(/[`#]/g, "")
+        .slice(0, 120);
       session.lastMessageRole = "assistant";
       session.lastMessageAt = assistantMsg.timestamp;
       session.updatedAt = assistantMsg.timestamp;

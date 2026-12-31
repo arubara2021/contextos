@@ -27,16 +27,12 @@ export function AuthFormPanel({
 
   return (
     <motion.section
-      initial={reduced ? { opacity: 1 } : { opacity: 0, y: 12 }}
+      initial={reduced ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reduced ? 0 : 0.34, ease: EASE_CINEMATIC }}
-      className="w-full rounded-[20px] border border-[#03122B]/15 bg-white p-5 shadow-[0_2px_6px_rgba(3,18,43,0.04),0_22px_50px_-24px_rgba(3,18,43,0.22)] sm:p-6 dark:border-[#E2D1BD]/15 dark:bg-[#0A1D3A] dark:shadow-[0_4px_12px_rgba(0,4,14,0.45),0_26px_54px_-24px_rgba(0,4,14,0.85)]"
+      transition={{ duration: reduced ? 0 : 0.52, ease: EASE_CINEMATIC }}
+      className="auth-panel"
     >
-      {/* Tactile sliding Sign in / Create account tab switch */}
-      <nav
-        aria-label="Authentication mode"
-        className="mb-5 grid grid-cols-2 rounded-[12px] border border-[#03122B]/10 bg-[#F7F2EA] p-1 dark:border-[#E2D1BD]/10 dark:bg-[#051329]"
-      >
+      <nav className="auth-tabs" aria-label="Authentication mode">
         {MODES.map((item) => {
           const active = item.key === mode;
           return (
@@ -44,38 +40,29 @@ export function AuthFormPanel({
               key={item.key}
               to={item.to}
               aria-current={active ? "page" : undefined}
-              className={cn(
-                "relative flex h-[38px] items-center justify-center rounded-[9px] text-[13px] font-medium transition-colors duration-150",
-                active
-                  ? "text-[#FAF6EF] dark:text-[#020D24]"
-                  : "text-[#344156] hover:text-[#03122B] dark:text-[#C8BFAE] dark:hover:text-[#F4EFE6]"
-              )}
+              className={cn("auth-tab", active && "is-active")}
             >
-              {active && (
-                <motion.span
-                  layoutId="auth-mode-pill"
-                  transition={reduced ? { duration: 0 } : SPRING_CRISP}
-                  className="absolute inset-0 rounded-[9px] bg-[#03122B] dark:bg-[#F4EFE6]"
-                />
-              )}
-              <span className="relative z-10">{item.label}</span>
+              {item.label}
+              {active &&
+                (reduced ? (
+                  <span aria-hidden="true" className="auth-tab-ink" />
+                ) : (
+                  <motion.span
+                    layoutId="auth-mode-ink"
+                    aria-hidden="true"
+                    transition={SPRING_CRISP}
+                    className="auth-tab-ink"
+                  />
+                ))}
             </Link>
           );
         })}
       </nav>
 
-      <div>
-        <h2 className="font-display text-[clamp(1.65rem,3vw,2.15rem)] font-semibold leading-[1.1] tracking-[-0.03em] text-[#03122B] dark:text-[#F4EFE6]">
-          {title}
-        </h2>
-        {subtitle && (
-          <p className="mt-2 text-[14px] leading-relaxed text-[#344156] dark:text-[#C8BFAE]">
-            {subtitle}
-          </p>
-        )}
-      </div>
+      <h1 className="auth-panel-title">{title}</h1>
+      {subtitle && <p className="auth-panel-sub">{subtitle}</p>}
 
-      <div className="mt-5">{children}</div>
+      <div className="auth-panel-body">{children}</div>
     </motion.section>
   );
 }

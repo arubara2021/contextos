@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuthContext } from "./AuthProvider";
 import { enterDevPreview, exitDevPreview } from "../api";
 import { ROUTES } from "../constants";
@@ -11,6 +11,7 @@ import { AuthPasswordField } from "../components/auth/AuthPasswordField";
 import { AuthStrengthMeter } from "../components/auth/AuthStrengthMeter";
 import { AuthLegalConsent } from "../components/auth/AuthLegalConsent";
 import { Button } from "../components/shared/Button";
+import { Icon } from "../components/shared/Icon";
 
 export function SignupPage() {
   const { register, isAuthenticated, authenticating, error, clearError } =
@@ -111,7 +112,11 @@ export function SignupPage() {
     <AuthLayout
       brand={
         <AuthBrandScene
-          title="Start remembering everything."
+          title={
+            <>
+              Start <em>remembering</em> everything.
+            </>
+          }
           subtitle="One account distills every document and conversation into a living graph that strengthens with recall and fades honestly."
           facts={[
             { value: "7 types", label: "Concept nodes" },
@@ -123,110 +128,118 @@ export function SignupPage() {
     >
       <AuthFormPanel
         mode="signup"
-        title="Begin remembering."
+        title={
+          <>
+            Begin <em>remembering.</em>
+          </>
+        }
         subtitle="Create your workspace in under a minute."
       >
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5" noValidate>
-          {error && (
-            <div
-              className="rounded-[11px] border border-[#B4233C]/35 bg-[#B4233C]/10 px-3.5 py-2.5 text-[13px] font-medium text-[#8F192E] dark:border-[#F28496]/35 dark:bg-[#F28496]/10 dark:text-[#FFD1D9]"
-              role="alert"
-            >
-              {error}
+        <>
+          <form onSubmit={handleSubmit} className="auth-form auth-form--tight" noValidate>
+            {error && (
+              <div className="auth-alert" role="alert">
+                {error}
+              </div>
+            )}
+
+            <div className="auth-form-row">
+              <AuthField
+                label="Name"
+                type="text"
+                autoComplete="name"
+                enterKeyHint="next"
+                placeholder="Ada Lovelace"
+                value={displayName}
+                onChange={(event) => {
+                  setDisplayName(event.target.value);
+                  clearFieldError("displayName");
+                }}
+                error={fieldErrors.displayName}
+              />
+
+              <AuthField
+                label="Email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                enterKeyHint="next"
+                placeholder="you@archive.dev"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  clearFieldError("email");
+                }}
+                error={fieldErrors.email}
+              />
             </div>
-          )}
 
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
-            <AuthField
-              label="Name"
-              type="text"
-              autoComplete="name"
+            <AuthPasswordField
+              label="Password"
+              autoComplete="new-password"
               enterKeyHint="next"
-              placeholder="Ada Lovelace"
-              value={displayName}
+              placeholder="Create a strong password"
+              value={password}
               onChange={(event) => {
-                setDisplayName(event.target.value);
-                clearFieldError("displayName");
+                setPassword(event.target.value);
+                clearFieldError("password");
               }}
-              error={fieldErrors.displayName}
+              error={fieldErrors.password}
             />
 
-            <AuthField
-              label="Email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              autoCorrect="off"
-              enterKeyHint="next"
-              placeholder="you@archive.dev"
-              value={email}
+            {password.length > 0 && <AuthStrengthMeter password={password} />}
+
+            <AuthPasswordField
+              label="Confirm password"
+              autoComplete="new-password"
+              enterKeyHint="done"
+              placeholder="Repeat your password"
+              value={confirmPassword}
               onChange={(event) => {
-                setEmail(event.target.value);
-                clearFieldError("email");
+                setConfirmPassword(event.target.value);
+                clearFieldError("confirmPassword");
               }}
-              error={fieldErrors.email}
+              error={fieldErrors.confirmPassword}
             />
-          </div>
 
-          <AuthPasswordField
-            label="Password"
-            autoComplete="new-password"
-            enterKeyHint="next"
-            placeholder="Create a strong password"
-            value={password}
-            onChange={(event) => {
-              setPassword(event.target.value);
-              clearFieldError("password");
-            }}
-            error={fieldErrors.password}
-          />
+            <AuthLegalConsent
+              checked={terms}
+              onChange={(nextChecked) => {
+                setTerms(nextChecked);
+                clearFieldError("terms");
+              }}
+              error={fieldErrors.terms}
+            />
 
-          {password.length > 0 && <AuthStrengthMeter password={password} />}
-
-          <AuthPasswordField
-            label="Confirm password"
-            autoComplete="new-password"
-            enterKeyHint="done"
-            placeholder="Repeat your password"
-            value={confirmPassword}
-            onChange={(event) => {
-              setConfirmPassword(event.target.value);
-              clearFieldError("confirmPassword");
-            }}
-            error={fieldErrors.confirmPassword}
-          />
-
-          <AuthLegalConsent
-            checked={terms}
-            onChange={(nextChecked) => {
-              setTerms(nextChecked);
-              clearFieldError("terms");
-            }}
-            error={fieldErrors.terms}
-          />
-
-          <Button
-            type="submit"
-            variant="primary"
-            block
-            loading={authenticating}
-            className="mt-1 h-[44px] w-full rounded-[11px] text-[14px]"
-          >
-            {authenticating ? "Creating your archive…" : "Create my archive"}
-          </Button>
-
-          {import.meta.env.DEV && (
-            <button
-              type="button"
-              onClick={handleDevPreview}
-              className="flex h-[40px] w-full items-center justify-center gap-2 rounded-[11px] border border-[#8C652D]/30 bg-[#8C652D]/10 text-[13px] font-medium text-[#6B4B1F] transition-colors hover:bg-[#8C652D]/15 active:scale-[0.985] dark:border-[#C8A97E]/30 dark:bg-[#C8A97E]/15 dark:text-[#F4EFE6] dark:hover:bg-[#C8A97E]/20"
+            <Button
+              type="submit"
+              variant="primary"
+              block
+              loading={authenticating}
+              className="auth-submit"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-[#8C652D] dark:bg-[#C8A97E]" />
-              Explore local preview
-            </button>
-          )}
-        </form>
+              {authenticating ? "Creating your archive…" : "Create my archive"}
+            </Button>
+
+            {import.meta.env.DEV && (
+              <button
+                type="button"
+                onClick={handleDevPreview}
+                className="auth-dev"
+              >
+                <Icon name="graph" size={15} />
+                Explore local preview
+              </button>
+            )}
+          </form>
+
+          <p className="auth-footnote">
+            Already keeping an archive?{" "}
+            <Link to={ROUTES.login}>Sign in</Link>
+          </p>
+        </>
       </AuthFormPanel>
     </AuthLayout>
   );

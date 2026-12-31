@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "framer-motion";
 import { api } from "../../api";
 import { useMemoryDetail } from "../../hooks/useMemoryDetail";
@@ -54,7 +55,7 @@ function MiniDecayChart({
 
   return (
     <svg
-      className="h-[104px] w-full"
+      className="arc-mini-chart"
       viewBox="0 0 320 104"
       role="img"
       aria-label="30-day memory decay forecast"
@@ -70,7 +71,7 @@ function MiniDecayChart({
         y1="84"
         x2="310"
         y2="84"
-        stroke="var(--line-strong)"
+        stroke="rgb(var(--line-rgb) / 0.2)"
         strokeWidth="1"
         strokeDasharray="3 5"
       />
@@ -90,9 +91,9 @@ function MiniDecayChart({
         x="10"
         y="99"
         fontSize="8"
-        fill="var(--faint)"
-        fontFamily="var(--font-mono)"
-        letterSpacing="1"
+        fontWeight="600"
+        fill="var(--text-tertiary)"
+        fontFamily="var(--font-body)"
       >
         NOW
       </text>
@@ -100,9 +101,9 @@ function MiniDecayChart({
         x="310"
         y="99"
         fontSize="8"
-        fill="var(--faint)"
-        fontFamily="var(--font-mono)"
-        letterSpacing="1"
+        fontWeight="600"
+        fill="var(--text-tertiary)"
+        fontFamily="var(--font-body)"
         textAnchor="end"
       >
         +{maxDay}D
@@ -110,7 +111,8 @@ function MiniDecayChart({
       <text
         x="310"
         y={Math.max(12, py(projected) - 6)}
-        fontSize="8.5"
+        fontSize="10"
+        fontWeight="650"
         fill={stroke}
         fontFamily="var(--font-mono)"
         textAnchor="end"
@@ -222,21 +224,19 @@ export function ArchiveMemoryDrawer({
   const bucket = detail?.bucket;
   const primaryDef = detail?.items[0]?.definition ?? null;
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
-        <div
-          data-dock-blocked="true"
-          className="fixed inset-0 z-drawer flex items-end justify-end md:items-stretch"
-        >
+        <div data-dock-blocked="true" className="arc-dr-veil">
           {/* Scrim */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: reduced ? 0.08 : 0.22, ease: EASE_CINEMATIC }}
-            className="absolute inset-0 backdrop-blur-sm"
-            style={{ background: "var(--scrim-bg)" }}
+            className="arc-dr-scrim"
             onClick={onClose}
           />
 
@@ -271,49 +271,35 @@ export function ArchiveMemoryDrawer({
                   ? SPRING_SHEET
                   : { duration: 0.34, ease: EASE_DRAWER }
             }
-            className={cn(
-              "relative z-10 flex w-full flex-col overflow-hidden border-line-strong bg-coal shadow-lift",
-              isMobile
-                ? "max-h-[90dvh] rounded-t-[24px] border-t pb-[env(safe-area-inset-bottom,0px)]"
-                : "h-full max-w-[440px] border-l"
-            )}
+            className="arc-dr"
           >
             {/* Mobile grabber handle */}
             {isMobile && (
-              <div className="flex shrink-0 justify-center pb-1 pt-3">
-                <span className="h-1 w-10 rounded-full bg-stone/30" aria-hidden="true" />
+              <div className="arc-dr-grab" aria-hidden="true">
+                <span />
               </div>
             )}
 
             {/* Header */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <div className="arc-dr-head">
+              <div className="arc-dr-head-meta">
                 {bucket ? (
                   <TypeBadge type={bucket.conceptType} size="sm" />
                 ) : (
-                  <span className="font-mono text-[12px]  tracking-[0.01em] text-stone">
-                    Memory detail
-                  </span>
+                  <span className="arc-sec-label">Memory detail</span>
                 )}
                 {bucket && (
-                  <span className="font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
-                    imp {bucket.importance}/10
-                  </span>
+                  <span className="arc-dr-imp">imp {bucket.importance}/10</span>
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="arc-dr-head-actions">
                 {bucket && (
                   <button
                     type="button"
                     onClick={() => setEditing((v) => !v)}
                     aria-label={editing ? "Cancel editing" : "Edit memory"}
-                    className={cn(
-                      "grid h-10 w-10 place-items-center rounded-xl border transition-colors",
-                      editing
-                        ? "border-ember/40 bg-ember-faint text-ember"
-                        : "border-transparent text-stone hover:bg-soot hover:text-bone"
-                    )}
+                    className={cn("arc-icon-btn", editing && "is-active")}
                   >
                     <Icon name="edit" size={16} />
                   </button>
@@ -322,7 +308,7 @@ export function ArchiveMemoryDrawer({
                   type="button"
                   onClick={onClose}
                   aria-label="Close memory drawer"
-                  className="grid h-10 w-10 place-items-center rounded-xl text-stone transition-colors hover:bg-soot hover:text-bone"
+                  className="arc-icon-btn"
                 >
                   <Icon name="close" size={16} />
                 </button>
@@ -330,48 +316,39 @@ export function ArchiveMemoryDrawer({
             </div>
 
             {/* Body */}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+            <div className="arc-dr-body">
               {loading && !detail ? (
-                <div className="space-y-4">
-                  <div className="h-7 w-3/4 rounded-lg bg-soot/80" />
-                  <div className="h-4 w-full rounded-lg bg-soot/60" />
-                  <div className="h-24 w-full rounded-xl bg-soot/60" />
+                <div className="space-y-4" aria-hidden="true">
+                  <div className="arc-skeleton h-7 w-3/4" />
+                  <div className="arc-skeleton h-4 w-full" />
+                  <div className="arc-skeleton h-4 w-5/6" />
+                  <div className="arc-skeleton h-24 w-full !rounded-2xl" />
                 </div>
               ) : error ? (
-                <div className="rounded-xl border border-flare/30 bg-flare/10 p-4 text-[13.5px] text-flare">
+                <div role="alert" className="arc-alert">
                   {error}
                 </div>
               ) : detail && bucket ? (
-                <div className="space-y-6">
+                <div className="arc-dr-sections">
                   {editing ? (
-                    <div className="space-y-4 rounded-2xl border border-line-strong bg-soot/60 p-4">
-                      <div>
-                        <label
-                          htmlFor="archive-edit-canonical"
-                          className="mb-1.5 block font-mono text-[12px]  tracking-[0.01em] text-stone"
-                        >
-                          Memory label
-                        </label>
+                    <div className="arc-edit">
+                      <div className="arc-field">
+                        <label htmlFor="archive-edit-canonical">Memory label</label>
                         <input
                           id="archive-edit-canonical"
                           value={editCanonical}
                           onChange={(e) => setEditCanonical(e.target.value)}
-                          className="min-h-[44px] w-full rounded-xl border border-line-strong bg-coal px-3.5 text-[16px] sm:text-[14px] text-bone focus:border-ember focus:outline-none"
+                          className="arc-input"
                         />
                       </div>
 
-                      <div>
-                        <label
-                          htmlFor="archive-edit-type"
-                          className="mb-1.5 block font-mono text-[12px]  tracking-[0.01em] text-stone"
-                        >
-                          Concept type
-                        </label>
+                      <div className="arc-field">
+                        <label htmlFor="archive-edit-type">Concept type</label>
                         <select
                           id="archive-edit-type"
                           value={editType}
                           onChange={(e) => setEditType(e.target.value as ConceptType)}
-                          className="min-h-[44px] w-full rounded-xl border border-line-strong bg-coal px-3.5 text-[16px] sm:text-[14px] text-bone focus:border-ember focus:outline-none"
+                          className="arc-input"
                         >
                           {CONCEPT_TYPE_ORDER.map((ct) => (
                             <option key={ct} value={ct}>
@@ -381,10 +358,10 @@ export function ArchiveMemoryDrawer({
                         </select>
                       </div>
 
-                      <div>
-                        <div className="mb-1.5 flex items-center justify-between font-mono text-[12px]  tracking-[0.01em] text-stone">
+                      <div className="arc-field">
+                        <div className="arc-field-row">
                           <label htmlFor="archive-edit-importance">Importance</label>
-                          <span className="text-ember tabular-nums">{editImportance} / 10</span>
+                          <span className="arc-range-val">{editImportance} / 10</span>
                         </div>
                         <input
                           id="archive-edit-importance"
@@ -394,11 +371,11 @@ export function ArchiveMemoryDrawer({
                           step={1}
                           value={editImportance}
                           onChange={(e) => setEditImportance(Number(e.target.value))}
-                          className="h-11 w-full cursor-pointer accent-ember"
+                          className="arc-range"
                         />
                       </div>
 
-                      <div className="flex justify-end gap-2 pt-1">
+                      <div className="arc-edit-actions">
                         <Button
                           variant="ghost"
                           size="sm"
@@ -419,36 +396,27 @@ export function ArchiveMemoryDrawer({
                     </div>
                   ) : (
                     <div>
-                      <h2 className="font-display text-2xl font-semibold leading-tight tracking-[-0.02em] text-bone">
-                        {bucket.canonical}
-                      </h2>
-                      {primaryDef && (
-                        <p className="mt-2.5 text-[14px] leading-relaxed text-stone">
-                          {primaryDef}
-                        </p>
-                      )}
+                      <h2 className="arc-dr-title">{bucket.canonical}</h2>
+                      {primaryDef && <p className="arc-dr-def">{primaryDef}</p>}
                     </div>
                   )}
 
                   {/* Retention & Decay */}
-                  <section className="rounded-2xl border border-line bg-soot/50 p-4">
-                    <div className="mb-3 flex items-center justify-between">
-                      <span className="font-mono text-[12px]  tracking-[0.01em] text-stone">
-                        Retention &amp; forecast
-                      </span>
-                      <span className="font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
-                        {bucket.accessCount} {bucket.accessCount === 1 ? "recall" : "recalls"}
+                  <section className="arc-retention" aria-label="Retention and forecast">
+                    <div className="arc-ret-head">
+                      <span className="arc-ret-title">Retention &amp; forecast</span>
+                      <span className="arc-ret-count">
+                        {bucket.accessCount}{" "}
+                        {bucket.accessCount === 1 ? "recall" : "recalls"}
                       </span>
                     </div>
                     <StrengthBar strength={bucket.strength} category={bucket.category} />
-                    <div className="mt-3">
-                      <MiniDecayChart
-                        points={detail.decayCurve}
-                        strength={bucket.strength}
-                        category={bucket.category}
-                      />
-                    </div>
-                    <div className="mt-2 flex items-center justify-between font-mono text-[12px]  tracking-[0.01em] text-faint">
+                    <MiniDecayChart
+                      points={detail.decayCurve}
+                      strength={bucket.strength}
+                      category={bucket.category}
+                    />
+                    <div className="arc-ret-meta">
                       <span>
                         {bucket.daysSinceAccess < 1
                           ? "Accessed today"
@@ -461,10 +429,11 @@ export function ArchiveMemoryDrawer({
                   {/* Relationships */}
                   {detail.relationships.length > 0 && (
                     <section>
-                      <p className="mb-2.5 font-mono text-[12px]  tracking-[0.01em] text-stone">
-                        Synapses · {detail.relationships.length}
+                      <p className="arc-sec-label">
+                        <span>Synapses</span>
+                        <span>{detail.relationships.length}</span>
                       </p>
-                      <div className="space-y-1.5">
+                      <div className="arc-rel-list" style={{ marginTop: 9 }}>
                         {detail.relationships.map((rel) => {
                           const meta =
                             RELATIONSHIP_TYPES[rel.relationType as RelationshipType] ??
@@ -476,17 +445,15 @@ export function ArchiveMemoryDrawer({
                               key={rel.relationshipId}
                               type="button"
                               onClick={() => onSelectMemory?.(rel.connectedBucketId)}
-                              className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-line bg-soot/40 px-3 py-2 text-left transition-colors hover:border-line-strong hover:bg-soot"
+                              className="arc-rel-row"
                             >
-                              <span className="grid h-7 w-7 flex-none place-items-center rounded-lg border border-mineral/30 bg-mineral/10 font-mono text-[12px] text-mineral">
+                              <span className="arc-rel-sym" aria-hidden="true">
                                 {meta.symbol}
                               </span>
-                              <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-bone">
+                              <span className="arc-rel-name">
                                 {rel.connectedBucketName ?? rel.connectedBucketId}
                               </span>
-                              <span className="flex-none font-mono text-[12px]  tracking-[0.01em] text-faint">
-                                {label}
-                              </span>
+                              <span className="arc-rel-type">{label}</span>
                             </button>
                           );
                         })}
@@ -497,29 +464,21 @@ export function ArchiveMemoryDrawer({
                   {/* Source items */}
                   {detail.items.length > 0 && (
                     <section>
-                      <p className="mb-2.5 font-mono text-[12px]  tracking-[0.01em] text-stone">
-                        Extracted evidence · {detail.items.length}
+                      <p className="arc-sec-label">
+                        <span>Extracted evidence</span>
+                        <span>{detail.items.length}</span>
                       </p>
-                      <div className="space-y-2">
+                      <div className="arc-ev-list" style={{ marginTop: 9 }}>
                         {detail.items.map((item) => (
-                          <div
-                            key={item.itemId}
-                            className="rounded-xl border border-line bg-soot/40 p-3.5"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <p className="text-[13.5px] font-medium text-bone">
-                                {item.label}
-                              </p>
+                          <div key={item.itemId} className="arc-ev">
+                            <div className="arc-ev-head">
+                              <p className="arc-ev-label">{item.label}</p>
                               {item.source && (
-                                <span className="flex-none rounded-md border border-line bg-coal px-2 py-0.5 font-mono text-[12px]  tracking-[0.01em] text-faint">
-                                  {item.source}
-                                </span>
+                                <span className="arc-ev-source">{item.source}</span>
                               )}
                             </div>
                             {item.definition && (
-                              <p className="mt-1.5 text-[12.5px] leading-relaxed text-stone">
-                                {item.definition}
-                              </p>
+                              <p className="arc-ev-def">{item.definition}</p>
                             )}
                           </div>
                         ))}
@@ -528,17 +487,12 @@ export function ArchiveMemoryDrawer({
                   )}
 
                   {/* Danger zone */}
-                  <div className="border-t border-line pt-4">
+                  <div className="arc-danger-zone">
                     <button
                       type="button"
                       disabled={deleting}
                       onClick={() => void handleDelete()}
-                      className={cn(
-                        "inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3.5 text-[12.5px] font-medium transition-colors",
-                        confirmDelete
-                          ? "border-flare/40 bg-flare/10 text-flare"
-                          : "border-line bg-transparent text-faint hover:border-flare/30 hover:text-flare"
-                      )}
+                      className={cn("arc-danger-btn", confirmDelete && "is-confirming")}
                     >
                       <Icon name="trash" size={13} />
                       <span>
@@ -556,10 +510,10 @@ export function ArchiveMemoryDrawer({
 
             {/* Footer */}
             {bucket && (
-              <div className="flex shrink-0 items-center gap-2.5 border-t border-line bg-soot/40 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+              <div className="arc-dr-foot">
                 <Button
                   variant="primary"
-                  className="flex-1"
+                  className="arc-dr-reignite"
                   onClick={() => void handleReignite()}
                   loading={reigniting}
                   icon={<Icon name={reignitedFlash ? "check" : "spark"} size={15} />}
@@ -583,6 +537,7 @@ export function ArchiveMemoryDrawer({
           </motion.aside>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

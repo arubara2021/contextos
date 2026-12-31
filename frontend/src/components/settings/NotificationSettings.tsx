@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Icon } from "../shared/Icon";
 import { Button } from "../shared/Button";
+import { EASE_CINEMATIC } from "../shared/MotionPrimitives";
 import { useSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 
@@ -66,111 +68,140 @@ export function NotificationSettings() {
   };
 
   return (
-    <section className="w-full min-w-0 overflow-hidden rounded-[16px] border border-[#03122B]/15 bg-white shadow-[0_1px_2px_rgba(3,18,43,0.04),0_10px_26px_-18px_rgba(3,18,43,0.2)] dark:border-[#E2D1BD]/15 dark:bg-[#0A1D3A]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#03122B]/10 px-4 py-3.5 sm:px-5 sm:py-4 dark:border-[#E2D1BD]/10">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-9 w-9 flex-none place-items-center rounded-[10px] border border-[#8C652D]/20 bg-[#8C652D]/10 text-[#8C652D] dark:border-[#C8A97E]/25 dark:bg-[#C8A97E]/15 dark:text-[#C8A97E]">
+    <section className="set-sheet">
+      <div className="set-sheet-head">
+        <div className="set-sheet-id">
+          <span className="set-seal">
             <Icon name="bell" size={16} />
           </span>
           <div className="min-w-0">
-            <h2 className="font-display text-[15px] font-semibold text-[#03122B] dark:text-[#F4EFE6]">
-              Notifications
-            </h2>
-            <p className="mt-0.5 text-[12.5px] text-[#525B6C] dark:text-[#9E9487]">
+            <h2 className="set-sheet-title">Notifications</h2>
+            <p className="set-sheet-sub">
               Proactive decay reminders and alerts
             </p>
           </div>
         </div>
-        {saved && (
-          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#8C652D] dark:text-[#C8A97E]">
-            <Icon name="check" size={12} />
-            Saved
-          </span>
-        )}
+        <div className="set-head-tools">
+          <AnimatePresence>
+            {saved && (
+              <motion.span
+                className="set-flash"
+                role="status"
+                initial={{ opacity: 0, y: -5, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.24, ease: EASE_CINEMATIC }}
+              >
+                <Icon name="check" size={12} />
+                Saved
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_200px] lg:gap-6">
-        <div className="min-w-0 space-y-3">
-          {TOGGLES.map((toggle) => {
-            const on = prefs[toggle.key];
-            return (
-              <button
-                key={toggle.key}
-                type="button"
-                role="switch"
-                aria-checked={on}
-                onClick={() => togglePref(toggle.key)}
-                className="flex min-h-[56px] w-full items-center gap-3.5 rounded-[12px] border border-[#03122B]/10 bg-[#F7F2EA] px-4 py-3 text-left transition-colors hover:border-[#03122B]/20 active:scale-[0.99] dark:border-[#E2D1BD]/10 dark:bg-[#051329] dark:hover:border-[#E2D1BD]/20"
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "relative h-6 w-11 flex-none rounded-full border transition-colors duration-200",
-                    on
-                      ? "border-[#03122B] bg-[#03122B] dark:border-[#C8A97E] dark:bg-[#C8A97E]"
-                      : "border-[#03122B]/20 bg-[#ECE4D6] dark:border-[#E2D1BD]/20 dark:bg-[#0F2547]"
-                  )}
+      <div className="set-sheet-body">
+        <div className="set-main">
+          <div className="set-switch-list">
+            {TOGGLES.map((toggle) => {
+              const on = prefs[toggle.key];
+              return (
+                <button
+                  key={toggle.key}
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  onClick={() => togglePref(toggle.key)}
+                  className="set-switch-row"
                 >
-                  <span
-                    className={cn(
-                      "absolute top-0.5 left-0.5 h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform duration-200 ease-out-expo dark:bg-[#020D24]",
-                      on ? "translate-x-5" : "translate-x-0"
-                    )}
-                  />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[14px] font-medium text-[#03122B] dark:text-[#F4EFE6]">
-                    {toggle.title}
+                  <span className="set-switch-text">
+                    <span className="set-switch-title">{toggle.title}</span>
+                    <span className="set-switch-hint">{toggle.hint}</span>
                   </span>
-                  <span className="mt-0.5 block text-[12.5px] leading-snug text-[#344156] dark:text-[#C8BFAE]">
-                    {toggle.hint}
+                  <span className="set-switch" aria-hidden="true">
+                    <span className="set-switch-knob" />
                   </span>
-                </span>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
 
-          <div className="flex flex-wrap items-end gap-4 border-t border-[#03122B]/10 pt-4 dark:border-[#E2D1BD]/10">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="pref-interval"
-                className="block text-[12.5px] font-medium text-[#344156] dark:text-[#C8BFAE]"
-              >
-                Decay scan interval
-              </label>
-              <select
-                id="pref-interval"
-                value={intervalHours}
-                onChange={(event) => setIntervalHours(Number(event.target.value))}
-                className="min-h-[42px] w-44 rounded-[10px] border border-[#03122B]/20 bg-[#F7F2EA] px-3.5 text-[16px] text-[#03122B] focus:border-[#8C652D] focus:bg-white focus:outline-none sm:text-[14px] dark:border-[#E2D1BD]/20 dark:bg-[#051329] dark:text-[#F4EFE6] dark:focus:border-[#C8A97E]"
-              >
-                {INTERVAL_OPTIONS.map((hours) => (
-                  <option key={hours} value={hours}>
-                    Every {hours}h
-                  </option>
-                ))}
-              </select>
+          <div className="set-group">
+            <div className="set-group-head">
+              <h3 className="set-group-title">Decay scan interval</h3>
+              <span className="set-group-note">How often the archive is swept</span>
             </div>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => void handleSave()}
-              loading={saving}
-            >
-              {saving ? "Saving…" : "Save notifications"}
-            </Button>
+            <div className="set-inline-controls">
+              <div className="set-select-field">
+                <label htmlFor="pref-interval" className="field-label">
+                  Scan interval
+                </label>
+                <div className="set-select-wrap">
+                  <select
+                    id="pref-interval"
+                    value={intervalHours}
+                    onChange={(event) =>
+                      setIntervalHours(Number(event.target.value))
+                    }
+                    className="field-input set-select"
+                  >
+                    {INTERVAL_OPTIONS.map((hours) => (
+                      <option key={hours} value={hours}>
+                        Every {hours}h
+                      </option>
+                    ))}
+                  </select>
+                  <Icon
+                    name="chevron"
+                    size={14}
+                    className="set-select-caret"
+                  />
+                </div>
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => void handleSave()}
+                loading={saving}
+              >
+                {saving ? "Saving…" : "Save notifications"}
+              </Button>
+            </div>
+
+            <div className="set-cadence" aria-hidden="true">
+              <div className="set-cadence-track">
+                {INTERVAL_OPTIONS.map((hours) => (
+                  <span
+                    key={hours}
+                    className={cn(
+                      hours === intervalHours && "is-active",
+                      hours < intervalHours && "is-past"
+                    )}
+                  >
+                    <i />
+                  </span>
+                ))}
+              </div>
+              <div className="set-cadence-labels">
+                {INTERVAL_OPTIONS.map((hours) => (
+                  <span
+                    key={hours}
+                    className={cn(hours === intervalHours && "is-active")}
+                  >
+                    {hours}h
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
-        <aside className="flex min-w-0 flex-col justify-between gap-2 rounded-[12px] border border-[#03122B]/10 bg-[#F7F2EA] p-4 dark:border-[#E2D1BD]/10 dark:bg-[#051329]">
-          <span className="text-[12px] font-medium text-[#525B6C] dark:text-[#9E9487]">
-            Scan cadence
-          </span>
-          <span className="font-display text-[26px] font-semibold leading-none text-[#8C652D] tabular-nums dark:text-[#C8A97E]">
-            {intervalHours}h
-          </span>
-          <span className="text-[12px] leading-relaxed text-[#344156] dark:text-[#C8BFAE]">
-            The decay engine sweeps on this interval and raises proactive reminders.
+        <aside className="set-margin">
+          <span className="set-margin-label">Scan cadence</span>
+          <span className="set-margin-value is-brass">{intervalHours}h</span>
+          <span className="set-margin-copy">
+            The decay engine sweeps on this interval and raises proactive
+            reminders.
           </span>
         </aside>
       </div>

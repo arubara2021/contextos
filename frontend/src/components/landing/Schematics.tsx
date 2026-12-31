@@ -1,9 +1,10 @@
-import { useId, useState } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 
 /**
- * Bespoke archival cartography SVG artwork & motion for the ContextOS landing page.
- * All continuous motion runs on compositor-friendly transform, opacity, and
- * stroke-dashoffset keyframes, disabled cleanly under prefers-reduced-motion.
+ * Bespoke archival cartography & instrument artwork for the landing page.
+ * Every stroke uses the local --lp-* role aliases defined on the landing root,
+ * so both themes stay in sync. Continuous motion is transform/opacity/dash
+ * only and stands down for prefers-reduced-motion.
  */
 
 interface TopoNode {
@@ -52,77 +53,72 @@ const STRATA_PATHS = [
 ];
 
 /**
- * Hero centerpiece: layered felt-contour topography with animated synaptic
- * bezier filaments, traveling light-ink packets, and interactive nodes.
+ * Hero centerpiece: an engraved field map of the memory graph. Selecting a
+ * node (pointer, click, or keyboard) lights its filaments and updates the
+ * catalogue readout beneath the plate.
  */
 export function MemoryTopography() {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [activeId, setActiveId] = useState<string>("core");
   const activeNode = TOPO_NODES.find((n) => n.id === activeId) ?? TOPO_NODES[0];
 
-  const isLinked = (from: string, to: string) =>
-    from === activeId || to === activeId;
+  const isLinked = (from: string, to: string) => from === activeId || to === activeId;
+
+  const activateOnKey = (event: KeyboardEvent<SVGGElement>, id: string) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      setActiveId(id);
+    }
+  };
 
   return (
     <div className="lp-topo">
       <svg
         viewBox="0 0 640 420"
         className="lp-topo-svg"
-        role="img"
-        aria-label="Interactive topographic memory field connecting retrieved concepts along curved strata paths."
+        role="group"
+        aria-label="Engraved memory field connecting retrieved concepts along curved strata. Select a node to inspect it."
       >
         <defs>
           <linearGradient id={`strata-${uid}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--lp-brass)" stopOpacity="0.11" />
-            <stop offset="100%" stopColor="var(--lp-brass)" stopOpacity="0.0" />
+            <stop offset="0%" stopColor="var(--lp-brass)" stopOpacity="0.12" />
+            <stop offset="100%" stopColor="var(--lp-brass)" stopOpacity="0" />
           </linearGradient>
           <radialGradient id={`glow-${uid}`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="var(--lp-brass)" stopOpacity="0.22" />
+            <stop offset="0%" stopColor="var(--lp-brass)" stopOpacity="0.2" />
             <stop offset="55%" stopColor="var(--lp-brass)" stopOpacity="0.05" />
             <stop offset="100%" stopColor="var(--lp-brass)" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id={`filament-${uid}`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="var(--lp-brass)" stopOpacity="0" />
-            <stop offset="50%" stopColor="var(--lp-brass)" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="var(--lp-ink)" stopOpacity="0.2" />
-          </linearGradient>
         </defs>
 
-        {/* Quiet radial warmth centered on the active memory node */}
-        <circle
-          cx={activeNode.x}
-          cy={activeNode.y}
-          r="156"
-          fill={`url(#glow-${uid})`}
-          className="lp-topo-aura"
-        />
+        {/* Engraver's registration ticks */}
+        <g stroke="var(--lp-line-strong)" strokeWidth="1" fill="none" opacity="0.7">
+          <path d="M22 34V22h12" />
+          <path d="M618 34V22h-12" />
+          <path d="M22 386v12h12" />
+          <path d="M618 386v12h-12" />
+        </g>
 
-        {/* Organic layered felt-contour elevation strata */}
-        <path
-          d={STRATA_PATHS[0]}
-          fill={`url(#strata-${uid})`}
-          className="lp-topo-band"
-        />
+        <circle cx={activeNode.x} cy={activeNode.y} r="150" fill={`url(#glow-${uid})`} className="lp-topo-aura" />
+
+        <path d={STRATA_PATHS[0]} fill={`url(#strata-${uid})`} className="lp-topo-band" />
         {STRATA_PATHS.slice(1).map((d, idx) => (
           <path
             key={idx}
             d={d}
             fill="none"
-            stroke="var(--lp-line-strong)"
-            strokeWidth={idx === 1 ? "1.15" : "0.85"}
-            strokeOpacity={0.32 + idx * 0.08}
+            stroke="var(--lp-ink)"
+            strokeWidth={idx === 1 ? "1.1" : "0.8"}
+            strokeOpacity={0.14 + idx * 0.035}
             className="lp-topo-contour"
-            style={{ animationDelay: `${idx * 0.14}s` }}
           />
         ))}
 
-        {/* Fine precision coordinate arcs centered on core */}
-        <g stroke="var(--lp-ink)" strokeOpacity="0.08" fill="none">
-          <ellipse cx="320" cy="215" rx="188" ry="118" strokeDasharray="2 7" />
+        <g stroke="var(--lp-ink)" strokeOpacity="0.1" fill="none">
+          <ellipse cx="320" cy="215" rx="190" ry="118" strokeDasharray="2 7" />
           <ellipse cx="320" cy="215" rx="108" ry="68" />
         </g>
 
-        {/* Base synaptic spline curves */}
         {TOPO_LINKS.map((link) => {
           const hot = isLinked(link.from, link.to);
           return (
@@ -131,7 +127,7 @@ export function MemoryTopography() {
                 d={link.d}
                 fill="none"
                 stroke={hot ? "var(--lp-brass)" : "var(--lp-ink)"}
-                strokeOpacity={hot ? 0.62 : 0.16}
+                strokeOpacity={hot ? 0.66 : 0.18}
                 strokeWidth={hot ? 1.5 : 1}
                 className="lp-topo-link"
               />
@@ -140,10 +136,10 @@ export function MemoryTopography() {
                 fill="none"
                 pathLength={100}
                 stroke={hot ? "var(--lp-brass)" : "var(--lp-ink)"}
-                strokeOpacity={hot ? 0.95 : 0.35}
+                strokeOpacity={hot ? 0.95 : 0.32}
                 strokeWidth={hot ? 2 : 1.15}
                 strokeLinecap="round"
-                strokeDasharray="10 90"
+                strokeDasharray="11 89"
                 className="lp-topo-pulse"
                 style={{
                   animationDelay: link.delay,
@@ -154,7 +150,6 @@ export function MemoryTopography() {
           );
         })}
 
-        {/* Interactive coordinate nodes */}
         {TOPO_NODES.map((node) => {
           const active = node.id === activeId;
           const connected = TOPO_LINKS.some(
@@ -175,8 +170,17 @@ export function MemoryTopography() {
               onMouseEnter={() => setActiveId(node.id)}
               onFocus={() => setActiveId(node.id)}
               onClick={() => setActiveId(node.id)}
+              onKeyDown={(event) => activateOnKey(event, node.id)}
             >
-              <circle r="22" fill="transparent" />
+              <circle r="24" fill="transparent" />
+              <circle
+                className="lp-topo-focus"
+                r={node.size + 12}
+                fill="none"
+                stroke="var(--lp-brass)"
+                strokeWidth="1.4"
+                strokeDasharray="3 3"
+              />
               {active && (
                 <circle
                   r={node.size + 11}
@@ -188,19 +192,19 @@ export function MemoryTopography() {
                 />
               )}
               <circle
-                r={node.size + (active ? 5 : 3)}
-                fill="var(--lp-surface-canvas)"
+                r={node.size + (active ? 5.5 : 3.5)}
+                fill="var(--lp-paper)"
                 stroke={active ? "var(--lp-brass)" : "var(--lp-ink)"}
-                strokeOpacity={active ? 0.9 : lit ? 0.42 : 0.22}
+                strokeOpacity={active ? 0.92 : lit ? 0.44 : 0.24}
                 strokeWidth="1.2"
               />
               <circle
                 r={node.size * 0.62}
                 fill={active || node.primary ? "var(--lp-brass)" : "var(--lp-ink)"}
-                fillOpacity={lit ? 0.96 : 0.45}
+                fillOpacity={lit ? 0.96 : 0.48}
               />
               <text
-                y={node.y > 290 ? node.size + 19 : -(node.size + 12)}
+                y={node.y > 290 ? node.size + 22 : -(node.size + 13)}
                 textAnchor="middle"
                 className={`lp-topo-label${active ? " is-active" : ""}`}
               >
@@ -211,7 +215,6 @@ export function MemoryTopography() {
         })}
       </svg>
 
-      {/* Quiet bottom coordinate readout anchored inside the frame */}
       <div className="lp-topo-readout" aria-live="polite">
         <div className="lp-topo-readout-main">
           <span className="lp-topo-readout-dot" aria-hidden="true" />
@@ -228,90 +231,7 @@ export function MemoryTopography() {
 }
 
 /**
- * Smooth organic horizon seam echoing the layered felt-and-parchment curve
- * from the brand reference. Zero sharp corners, zero boxed borders.
- */
-export function HorizonSeam({
-  fill = "var(--lp-navy-band)",
-  flip = false,
-  className = "",
-}: {
-  fill?: string;
-  flip?: boolean;
-  className?: string;
-}) {
-  return (
-    <svg
-      viewBox="0 0 1440 84"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      className={`lp-horizon-seam${flip ? " is-flip" : ""}${className ? ` ${className}` : ""}`}
-    >
-      <path
-        d="M0 54 C280 8 560 78 860 34 C1120 -2 1280 46 1440 28 L1440 84 L0 84 Z"
-        fill={fill}
-      />
-      <path
-        d="M0 54 C280 8 560 78 860 34 C1120 -2 1280 46 1440 28"
-        fill="none"
-        stroke="var(--lp-brass)"
-        strokeOpacity="0.34"
-        strokeWidth="1.2"
-      />
-    </svg>
-  );
-}
-
-/**
- * Vertical editorial signal spine running alongside the 4-stage pipeline.
- */
-export function PipelineSpine() {
-  const nodes = [24, 124, 224, 324];
-  return (
-    <svg
-      viewBox="0 0 28 348"
-      fill="none"
-      aria-hidden="true"
-      className="lp-spine"
-    >
-      <line
-        x1="14"
-        y1="24"
-        x2="14"
-        y2="324"
-        stroke="var(--lp-line-strong)"
-        strokeWidth="1"
-      />
-      <line
-        x1="14"
-        y1="24"
-        x2="14"
-        y2="324"
-        pathLength={100}
-        stroke="var(--lp-brass)"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeDasharray="16 84"
-        className="lp-spine-flow"
-      />
-      {nodes.map((y, idx) => (
-        <g key={y} transform={`translate(14 ${y})`}>
-          <circle r="7" fill="var(--lp-surface-canvas)" stroke="var(--lp-line-strong)" strokeWidth="1.2" />
-          <circle
-            r="2.8"
-            fill={idx === 0 || idx === 3 ? "var(--lp-brass)" : "var(--lp-ink)"}
-            className="lp-spine-dot"
-            style={{ animationDelay: `${idx * 0.4}s` }}
-          />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-/**
- * Compact architectural monoline micro-diagrams for the three engine specs
- * (replaces generic gradient-striped metric boxes).
+ * Compact engraving-style diagrams for the three engine specifications.
  */
 export function EngineMicroDiagram({
   kind,
@@ -321,7 +241,7 @@ export function EngineMicroDiagram({
   if (kind === "vector") {
     return (
       <svg viewBox="0 0 88 54" fill="none" aria-hidden="true" className="lp-eng-svg">
-        <g stroke="var(--lp-ink)" strokeOpacity="0.28" strokeWidth="1">
+        <g stroke="var(--lp-ink)" strokeOpacity="0.3" strokeWidth="1">
           <path d="M44 6 L72 20 L44 34 L16 20 Z" />
           <path d="M16 20 L16 36 L44 50 L72 36 L72 20" />
           <line x1="44" y1="34" x2="44" y2="50" />
@@ -344,7 +264,7 @@ export function EngineMicroDiagram({
   if (kind === "hybrid") {
     return (
       <svg viewBox="0 0 88 54" fill="none" aria-hidden="true" className="lp-eng-svg">
-        <g stroke="var(--lp-ink)" strokeOpacity="0.24" strokeWidth="1">
+        <g stroke="var(--lp-ink)" strokeOpacity="0.28" strokeWidth="1">
           <path d="M6 12 C28 12 36 27 58 27" />
           <path d="M6 27 L58 27" />
           <path d="M6 42 C28 42 36 27 58 27" />
@@ -361,7 +281,7 @@ export function EngineMicroDiagram({
         <circle cx="6" cy="12" r="2.2" fill="var(--lp-ink)" fillOpacity="0.65" />
         <circle cx="6" cy="27" r="2.2" fill="var(--lp-ink)" fillOpacity="0.65" />
         <circle cx="6" cy="42" r="2.2" fill="var(--lp-ink)" fillOpacity="0.65" />
-        <circle cx="58" cy="27" r="3.4" fill="var(--lp-surface-canvas)" stroke="var(--lp-brass)" strokeWidth="1.4" />
+        <circle cx="58" cy="27" r="3.4" fill="var(--lp-paper)" stroke="var(--lp-brass)" strokeWidth="1.4" />
         <circle cx="80" cy="27" r="2.8" fill="var(--lp-brass)" />
       </svg>
     );
@@ -369,11 +289,11 @@ export function EngineMicroDiagram({
 
   return (
     <svg viewBox="0 0 88 54" fill="none" aria-hidden="true" className="lp-eng-svg">
-      <line x1="6" y1="44" x2="82" y2="44" stroke="var(--lp-ink)" strokeOpacity="0.18" strokeWidth="1" />
+      <line x1="6" y1="44" x2="82" y2="44" stroke="var(--lp-ink)" strokeOpacity="0.2" strokeWidth="1" />
       <path
         d="M8 10 C20 28 40 38 80 42"
         stroke="var(--lp-ink)"
-        strokeOpacity="0.28"
+        strokeOpacity="0.32"
         strokeWidth="1.2"
         strokeLinecap="round"
       />
@@ -393,17 +313,25 @@ export function EngineMicroDiagram({
 }
 
 /**
- * Precision-drafted geometric memory aperture for the live sandbox band.
- * Replaces the old 3D glossy blue sphere with clean monoline compass arcs,
- * counter-rotating ticks, and a calm warm-brass focal point.
+ * The lamp-lit brass instrument shown in the After Hours sandbox band.
+ * Lives on the constant dark palette, so it uses the band's own aliases.
  */
 export function MemoryAperture() {
   const ticks = Array.from({ length: 24 }, (_, i) => i * 15);
   return (
     <div className="lp-aperture-wrap" aria-hidden="true">
       <svg viewBox="0 0 180 180" fill="none" className="lp-aperture-svg">
-        {/* Outer static degree ring */}
-        <circle cx="90" cy="90" r="80" stroke="rgba(226,209,189,0.16)" strokeWidth="1" />
+        <defs>
+          <radialGradient id="lp-lamp-glow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="var(--lp-brass)" stopOpacity="0.26" />
+            <stop offset="70%" stopColor="var(--lp-brass)" stopOpacity="0.04" />
+            <stop offset="100%" stopColor="var(--lp-brass)" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        <circle cx="90" cy="90" r="86" fill="url(#lp-lamp-glow)" className="lp-aperture-breathe" />
+        <circle cx="90" cy="90" r="78" stroke="var(--lp-line)" strokeWidth="1" />
+
         <g className="lp-aperture-rot-slow">
           {ticks.map((deg) => {
             const major = deg % 90 === 0;
@@ -411,10 +339,10 @@ export function MemoryAperture() {
               <line
                 key={deg}
                 x1="90"
-                y1={major ? "6" : "10"}
+                y1={major ? "7" : "11"}
                 x2="90"
                 y2={major ? "18" : "15"}
-                stroke={major ? "#c8a97e" : "rgba(226,209,189,0.34)"}
+                stroke={major ? "var(--lp-brass)" : "var(--lp-line-strong)"}
                 strokeWidth={major ? "1.4" : "1"}
                 transform={`rotate(${deg} 90 90)`}
               />
@@ -422,42 +350,40 @@ export function MemoryAperture() {
           })}
         </g>
 
-        {/* Counter-rotating precision horizon arcs */}
         <g className="lp-aperture-rot-rev">
           <path
-            d="M90 28 A62 62 0 0 1 152 90"
-            stroke="#e2d1bd"
-            strokeOpacity="0.65"
+            d="M90 32 A58 58 0 0 1 148 90"
+            stroke="var(--lp-ink)"
+            strokeOpacity="0.55"
             strokeWidth="1.2"
             strokeLinecap="round"
           />
           <path
-            d="M90 152 A62 62 0 0 1 28 90"
-            stroke="#c8a97e"
-            strokeOpacity="0.78"
+            d="M90 148 A58 58 0 0 1 32 90"
+            stroke="var(--lp-brass)"
+            strokeOpacity="0.85"
             strokeWidth="1.4"
             strokeLinecap="round"
           />
-          <circle cx="152" cy="90" r="2.6" fill="#e2d1bd" />
-          <circle cx="28" cy="90" r="2.8" fill="#c8a97e" />
+          <circle cx="148" cy="90" r="2.4" fill="var(--lp-ink)" />
+          <circle cx="32" cy="90" r="2.8" fill="var(--lp-brass)" />
         </g>
 
-        {/* Inner architectural octagon & breathing iris */}
-        <g className="lp-aperture-breathe">
+        <g className="lp-aperture-iris">
           <polygon
             points="90,48 120,60 132,90 120,120 90,132 60,120 48,90 60,60"
-            stroke="rgba(226,209,189,0.28)"
+            stroke="var(--lp-line-strong)"
             strokeWidth="1"
-            fill="rgba(200,169,126,0.04)"
+            fill="var(--lp-brass)"
+            fillOpacity="0.04"
           />
-          <circle cx="90" cy="90" r="26" stroke="#c8a97e" strokeOpacity="0.52" strokeWidth="1.1" />
+          <circle cx="90" cy="90" r="26" stroke="var(--lp-brass)" strokeOpacity="0.55" strokeWidth="1.1" />
         </g>
 
-        {/* Calm center crosshair & brass focal dot */}
-        <line x1="72" y1="90" x2="108" y2="90" stroke="rgba(226,209,189,0.22)" strokeWidth="1" />
-        <line x1="90" y1="72" x2="90" y2="108" stroke="rgba(226,209,189,0.22)" strokeWidth="1" />
-        <circle cx="90" cy="90" r="6" fill="#c8a97e" />
-        <circle cx="90" cy="90" r="11" stroke="#c8a97e" strokeOpacity="0.45" strokeWidth="1" className="lp-topo-ripple" />
+        <line x1="72" y1="90" x2="108" y2="90" stroke="var(--lp-line-strong)" strokeWidth="1" />
+        <line x1="90" y1="72" x2="90" y2="108" stroke="var(--lp-line-strong)" strokeWidth="1" />
+        <circle cx="90" cy="90" r="6" fill="var(--lp-brass)" />
+        <circle cx="90" cy="90" r="11" stroke="var(--lp-brass)" strokeOpacity="0.5" strokeWidth="1" className="lp-topo-ripple" />
       </svg>
     </div>
   );

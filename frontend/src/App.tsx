@@ -5,6 +5,7 @@ import { AuthProvider } from "./auth/AuthProvider";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { ROUTES } from "./constants";
+import { RouteStage, SmoothScroll } from "./components/system/SmoothScroll";
 
 const LandingPage = lazy(() =>
   import("./pages/LandingPage").then((m) => ({ default: m.LandingPage }))
@@ -36,8 +37,11 @@ const OnboardingPage = lazy(() =>
 
 function RouteFallback() {
   return (
-    <div className="route-fallback" role="status" aria-label="Loading">
-      <span className="route-fallback-ring" aria-hidden="true" />
+    <div className="route-fallback" role="status" aria-live="polite" aria-label="Loading">
+      <div className="route-fallback-inner">
+        <span className="route-fallback-ring" aria-hidden="true" />
+        <span className="route-fallback-word">Opening the archive…</span>
+      </div>
     </div>
   );
 }
@@ -47,29 +51,52 @@ export default function App() {
     <ThemeProvider>
       <MotionConfig reducedMotion="user">
         <BrowserRouter>
-          <AuthProvider>
-            <Suspense fallback={<RouteFallback />}>
-              <Routes>
-                <Route path="/" element={<LandingPage />} />
-                <Route path={ROUTES.login} element={<LoginPage />} />
-                <Route path={ROUTES.signup} element={<SignupPage />} />
-                <Route element={<ProtectedRoute />}>
-                  <Route element={<ShellLayout />}>
-                    <Route path={ROUTES.cortex} element={<CortexPage />} />
-                    <Route path={ROUTES.dive} element={<DivePage />} />
-                    <Route
-                      path={`${ROUTES.dive}/:sessionId`}
-                      element={<DivePage />}
-                    />
-                    <Route path={ROUTES.archive} element={<ArchivePage />} />
-                    <Route path={ROUTES.settings} element={<SettingsPage />} />
-                    <Route path={ROUTES.onboarding} element={<OnboardingPage />} />
+          <SmoothScroll>
+            <AuthProvider>
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route
+                    path="/"
+                    element={
+                      <RouteStage>
+                        <LandingPage />
+                      </RouteStage>
+                    }
+                  />
+                  <Route
+                    path={ROUTES.login}
+                    element={
+                      <RouteStage>
+                        <LoginPage />
+                      </RouteStage>
+                    }
+                  />
+                  <Route
+                    path={ROUTES.signup}
+                    element={
+                      <RouteStage>
+                        <SignupPage />
+                      </RouteStage>
+                    }
+                  />
+                  <Route element={<ProtectedRoute />}>
+                    <Route element={<ShellLayout />}>
+                      <Route path={ROUTES.cortex} element={<CortexPage />} />
+                      <Route path={ROUTES.dive} element={<DivePage />} />
+                      <Route
+                        path={`${ROUTES.dive}/:sessionId`}
+                        element={<DivePage />}
+                      />
+                      <Route path={ROUTES.archive} element={<ArchivePage />} />
+                      <Route path={ROUTES.settings} element={<SettingsPage />} />
+                      <Route path={ROUTES.onboarding} element={<OnboardingPage />} />
+                    </Route>
                   </Route>
-                </Route>
-                <Route path="*" element={<Navigate to="/" />} />
-              </Routes>
-            </Suspense>
-          </AuthProvider>
+                  <Route path="*" element={<Navigate to="/" />} />
+                </Routes>
+              </Suspense>
+            </AuthProvider>
+          </SmoothScroll>
         </BrowserRouter>
       </MotionConfig>
     </ThemeProvider>

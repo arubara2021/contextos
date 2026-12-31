@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Icon } from "../shared/Icon";
 import { EmptyState } from "../shared/EmptyState";
 import { cn } from "../../lib/utils";
@@ -17,18 +17,18 @@ interface DocumentListProps {
 }
 
 export const TYPE_COLORS: Record<string, string> = {
-  ".pdf": "var(--ember)",
-  ".docx": "var(--mineral)",
-  ".doc": "var(--mineral)",
-  ".md": "var(--mineral)",
-  ".markdown": "var(--mineral)",
-  ".txt": "var(--stone)",
-  ".json": "var(--warn)",
-  ".csv": "var(--moss)",
-  ".html": "var(--flare)",
-  ".py": "var(--moss)",
-  ".ts": "var(--mineral)",
-  ".js": "var(--warn)",
+  ".pdf": "var(--state-danger)",
+  ".docx": "var(--state-info)",
+  ".doc": "var(--state-info)",
+  ".md": "var(--brand-primary)",
+  ".markdown": "var(--brand-primary)",
+  ".txt": "var(--text-secondary)",
+  ".json": "var(--state-warning)",
+  ".csv": "var(--state-success)",
+  ".html": "var(--accent-refined)",
+  ".py": "var(--state-success)",
+  ".ts": "var(--state-info)",
+  ".js": "var(--state-warning)",
 };
 
 export function getDocExt(fileType: string): string {
@@ -40,7 +40,7 @@ export function getDocExt(fileType: string): string {
 }
 
 export function getDocColor(fileType: string): string {
-  return TYPE_COLORS[getDocExt(fileType)] ?? "var(--stone)";
+  return TYPE_COLORS[getDocExt(fileType)] ?? "var(--text-tertiary)";
 }
 
 export function DocumentList({
@@ -68,27 +68,31 @@ export function DocumentList({
   };
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-coal/90 shadow-soft">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3.5 sm:px-6">
-        <span className="font-mono text-[12px] font-medium  tracking-[0.01em] text-stone tabular-nums">
-          The vault · {documents.length}
-        </span>
+    <section className="arc-panel arc-shelf" aria-label="Document vault">
+      <div className="arc-shelf-head">
+        <div className="arc-shelf-title">
+          <h2>The vault</h2>
+          <span className="arc-shelf-count">
+            {documents.length} {documents.length === 1 ? "document" : "documents"}
+          </span>
+        </div>
         {storage && (
-          <span className="font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
+          <span className="arc-shelf-meta">
             {formatBytes(storage.totalSizeBytes)} · {storage.objectCount} objects
           </span>
         )}
       </div>
 
       {loading ? (
-        <div className="space-y-4 px-5 py-5">
+        <div aria-hidden="true">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-4">
-              <span className="h-10 w-10 flex-none rounded-xl bg-soot/80" />
-              <div className="flex-1 space-y-2">
-                <div className="h-3.5 w-1/3 rounded bg-soot/80" />
-                <div className="h-2.5 w-1/5 rounded bg-soot/70" />
+            <div key={i} className="arc-sk-row">
+              <div className="arc-skeleton arc-sk-stamp" />
+              <div className="arc-sk-lines">
+                <div className="arc-skeleton arc-sk-line is-title" />
+                <div className="arc-skeleton arc-sk-line is-meta" />
               </div>
+              <div className="arc-skeleton arc-sk-actions" />
             </div>
           ))}
         </div>
@@ -100,7 +104,7 @@ export function DocumentList({
           sub="Every document you ingest becomes a constellation of connected memories in the graph."
         />
       ) : (
-        <div className="divide-y divide-line">
+        <div className="arc-doc-list">
           {documents.map((doc) => {
             const ext = getDocExt(doc.fileType);
             const color = getDocColor(doc.fileType);
@@ -110,51 +114,40 @@ export function DocumentList({
             return (
               <div
                 key={doc.documentId}
-                className={cn(
-                  "group relative flex items-center gap-3 px-4 py-3 transition-colors duration-150 sm:gap-4 sm:px-6 sm:py-3.5",
-                  isActive ? "bg-ember-faint/60" : "hover:bg-soot/65"
-                )}
+                className={cn("arc-doc", isActive && "is-active")}
+                style={{ "--doc-color": color } as CSSProperties}
               >
-                {/* Extension spine marker */}
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full transition-opacity duration-150",
-                    isActive ? "opacity-100" : "opacity-45 group-hover:opacity-100"
-                  )}
-                  style={{ background: color }}
-                />
+                <span aria-hidden="true" className="arc-doc-spine" />
 
                 <button
                   type="button"
                   onClick={() => onOpen(doc.documentId)}
                   aria-label={`Inspect ${doc.filename}`}
-                  className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 text-left active:scale-[0.99] sm:gap-3.5"
+                  className="arc-doc-main"
                 >
-                  <span
-                    className="flex h-9 w-9 flex-none items-center justify-center rounded-xl border border-line-strong bg-soot/70 font-mono text-[12px] font-medium "
-                    style={{ color }}
-                  >
+                  <span className="arc-doc-stamp" aria-hidden="true">
                     {ext.replace(".", "")}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-medium text-bone">
-                      {doc.filename}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[12px]  tracking-[0.01em] text-faint">
-                      ingested {relativeTime(doc.uploadedAt)}
+                  <div className="arc-doc-info">
+                    <p className="arc-doc-name">{doc.filename}</p>
+                    <p className="arc-doc-meta">
+                      <span>{ext.replace(".", "")}</span>
+                      <span className="arc-doc-meta-sep" aria-hidden="true">
+                        ·
+                      </span>
+                      <span>ingested {relativeTime(doc.uploadedAt)}</span>
                     </p>
                   </div>
                 </button>
 
-                <div className="flex flex-none items-center gap-1.5">
+                <div className="arc-doc-actions">
                   {onOpenInCortex && (
                     <button
                       type="button"
                       onClick={() => onOpenInCortex(doc.documentId)}
                       title="Open in Cortex"
                       aria-label={`Open ${doc.filename} in Cortex`}
-                      className="hidden h-9 items-center gap-1.5 rounded-xl border border-line-strong bg-soot/60 px-2.5 font-mono text-[12px]  tracking-[0.01em] text-stone transition-colors hover:border-ember/40 hover:text-ember sm:inline-flex"
+                      className="arc-row-btn arc-doc-cortex"
                     >
                       <Icon name="cortex" size={13} />
                       <span>Cortex</span>
@@ -165,22 +158,22 @@ export function DocumentList({
                     type="button"
                     onClick={() => onOpen(doc.documentId)}
                     aria-label={`Open ${doc.filename}`}
-                    className="grid h-10 w-10 place-items-center rounded-xl border border-transparent text-stone transition-colors hover:border-line-strong hover:bg-coal hover:text-bone"
+                    className="arc-row-btn arc-doc-chevron"
                   >
-                    <Icon name="chevron" size={15} className="-rotate-90" />
+                    <Icon name="chevron" size={15} />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleDelete(doc.documentId)}
                     aria-label={
-                      confirming ? `Confirm delete ${doc.filename}` : `Delete ${doc.filename}`
+                      confirming
+                        ? `Confirm delete ${doc.filename}`
+                        : `Delete ${doc.filename}`
                     }
                     className={cn(
-                      "inline-flex h-10 min-w-[40px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-[12px] font-medium transition-[opacity,background-color,border-color,color] duration-150",
-                      confirming
-                        ? "border-flare/40 bg-flare/10 text-flare opacity-100"
-                        : "border-transparent text-faint opacity-80 hover:border-flare/30 hover:bg-flare/10 hover:text-flare md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+                      "arc-row-btn arc-doc-del",
+                      confirming && "is-confirming"
                     )}
                   >
                     <Icon name="trash" size={13} />

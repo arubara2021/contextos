@@ -6,9 +6,9 @@ import { RING_LABELS } from "./layouts";
 import { RELATIONSHIP_TYPES } from "../constants";
 import { clampScalar } from "../utils/vec";
 
-const SANS_FONT = '"DM Sans", "Segoe UI", system-ui, sans-serif';
-const DISPLAY_FONT = '"Space Grotesk", "DM Sans", system-ui, sans-serif';
-const MONO_FONT = '"IBM Plex Mono", ui-monospace, monospace';
+const SANS_FONT = '"Instrument Sans Variable", "Instrument Sans", "Avenir Next", system-ui, sans-serif';
+const DISPLAY_FONT = '"Newsreader Variable", "Newsreader", "Iowan Old Style", Georgia, serif';
+const MONO_FONT = 'ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace';
 
 interface ArchivalPalette {
   dark: boolean;
@@ -28,50 +28,120 @@ interface ArchivalPalette {
   lineStrong: string;
   edgeCore: string;
   shadow: string;
+  onBrass: string;
+  coreFace: string;
+  coreInk: string;
+  coreDot: string;
 }
 
-function getArchival(): ArchivalPalette {
-  const dark = getThemePalette().mode === "dark";
-  if (dark) {
-    return {
-      dark: true,
-      canvas: "#020D24",
-      surface1: "#0B1F3E",
-      surface2: "#10284E",
-      ink: "#F4EFE6",
-      inkRgb: [244, 239, 230],
-      muted: "#C9BCA8",
-      faint: "#A59A8B",
-      brass: "#C8A97E",
-      brassRgb: [200, 169, 126],
-      amber: "#E0A854",
-      rose: "#E07280",
-      slate: "#7A8CA6",
-      line: "rgba(226, 209, 189, 0.24)",
-      lineStrong: "rgba(226, 209, 189, 0.42)",
-      edgeCore: "rgba(226, 209, 189, 0.34)",
-      shadow: "rgba(0, 4, 14, 0.62)",
-    };
+type Triplet = [number, number, number];
+
+function readTriplet(styles: CSSStyleDeclaration, name: string, fallback: Triplet): Triplet {
+  const raw = styles.getPropertyValue(name).trim();
+  const parts = raw.split(/[\s,]+/).map(Number);
+  if (parts.length === 3 && parts.every((n) => Number.isFinite(n))) {
+    return [parts[0], parts[1], parts[2]];
   }
-  return {
-    dark: false,
-    canvas: "#ECE4D6",
-    surface1: "#FFFFFF",
-    surface2: "#F8F4EC",
-    ink: "#03122B",
-    inkRgb: [3, 18, 43],
-    muted: "#334155",
-    faint: "#525C6B",
-    brass: "#8C652D",
-    brassRgb: [140, 101, 45],
-    amber: "#B46B14",
-    rose: "#B53A4C",
-    slate: "#64748B",
-    line: "rgba(3, 18, 43, 0.22)",
-    lineStrong: "rgba(3, 18, 43, 0.38)",
-    edgeCore: "rgba(3, 18, 43, 0.26)",
-    shadow: "rgba(3, 18, 43, 0.14)",
+  return fallback;
+}
+
+function readHex(styles: CSSStyleDeclaration, name: string, fallback: string): string {
+  const raw = styles.getPropertyValue(name).trim();
+  return raw.startsWith("#") ? raw : fallback;
+}
+
+let archivalCache: { mode: string; palette: ArchivalPalette } | null = null;
+
+function getArchival(): ArchivalPalette {
+  const theme = getThemePalette();
+  const dark = theme.mode === "dark";
+  if (archivalCache?.mode === theme.mode) return archivalCache.palette;
+
+  const fallback: ArchivalPalette = dark
+    ? {
+        dark: true,
+        canvas: "#101614",
+        surface1: "#1e2723",
+        surface2: "#161d1a",
+        ink: "#ece6da",
+        inkRgb: [236, 230, 218],
+        muted: "#b9b6aa",
+        faint: "#97988f",
+        brass: "#d6b174",
+        brassRgb: [214, 177, 116],
+        amber: "#d9aa64",
+        rose: "#e28d86",
+        slate: "#86887f",
+        line: "rgba(236, 230, 218, 0.12)",
+        lineStrong: "rgba(236, 230, 218, 0.24)",
+        edgeCore: "rgba(236, 230, 218, 0.22)",
+        shadow: "rgba(0, 3, 2, 0.55)",
+        onBrass: "#1a1812",
+        coreFace: "#1e2723",
+        coreInk: "rgba(236, 230, 218, 0.52)",
+        coreDot: "#d6b174",
+      }
+    : {
+        dark: false,
+        canvas: "#f1ebdd",
+        surface1: "#fcf8f0",
+        surface2: "#f8f3e9",
+        ink: "#1d221e",
+        inkRgb: [29, 34, 30],
+        muted: "#4c534d",
+        faint: "#5f665f",
+        brass: "#1f5a4f",
+        brassRgb: [31, 90, 79],
+        amber: "#855811",
+        rose: "#963c3c",
+        slate: "#6f7469",
+        line: "rgba(29, 34, 30, 0.12)",
+        lineStrong: "rgba(29, 34, 30, 0.24)",
+        edgeCore: "rgba(29, 34, 30, 0.22)",
+        shadow: "rgba(42, 34, 22, 0.16)",
+        onBrass: "#f8f3e9",
+        coreFace: "#1d221e",
+        coreInk: "rgba(246, 241, 231, 0.5)",
+        coreDot: "#e8d4b4",
+      };
+
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    return fallback;
+  }
+
+  const styles = getComputedStyle(document.documentElement);
+  const brassRgb = readTriplet(styles, "--brand-primary-rgb", fallback.brassRgb);
+  const inkRgb = readTriplet(styles, "--fg-primary-rgb", fallback.inkRgb);
+  const shadowRgb = readTriplet(styles, "--shadow-rgb", dark ? [0, 3, 2] : [42, 34, 22]);
+  const lineRgb = readTriplet(styles, "--line-rgb", dark ? [214, 204, 186] : [48, 42, 32]);
+
+  const palette: ArchivalPalette = {
+    dark,
+    canvas: readHex(styles, "--bg-canvas", fallback.canvas),
+    surface1: readHex(styles, "--bg-elevated", fallback.surface1),
+    surface2: readHex(styles, "--bg-surface", fallback.surface2),
+    ink: readHex(styles, "--text-primary", fallback.ink),
+    inkRgb,
+    muted: readHex(styles, "--text-secondary", fallback.muted),
+    faint: readHex(styles, "--text-tertiary", fallback.faint),
+    brass: readHex(styles, "--brand-primary", fallback.brass),
+    brassRgb,
+    amber: readHex(styles, "--state-warning", fallback.amber),
+    rose: readHex(styles, "--state-danger", fallback.rose),
+    slate: readHex(styles, "--state-forgotten", fallback.slate),
+    line: rgbaOf(lineRgb, 0.12),
+    lineStrong: rgbaOf(lineRgb, 0.24),
+    edgeCore: rgbaOf(inkRgb, dark ? 0.22 : 0.2),
+    shadow: rgbaOf(shadowRgb, dark ? 0.55 : 0.16),
+    onBrass: readHex(styles, "--brand-on-primary", fallback.onBrass),
+    coreFace: dark
+      ? readHex(styles, "--bg-elevated", fallback.coreFace)
+      : readHex(styles, "--text-primary", fallback.coreFace),
+    coreInk: dark ? rgbaOf(inkRgb, 0.52) : "rgba(246, 241, 231, 0.5)",
+    coreDot: dark ? readHex(styles, "--brand-primary", fallback.coreDot) : "#e8d4b4",
   };
+  archivalCache = { mode: theme.mode, palette };
+  return palette;
 }
 
 function rgbaOf(rgb: [number, number, number], alpha: number): string {
@@ -177,7 +247,9 @@ export class CortexRenderer {
     this.drawLabels(scene, emphasis, options, camera, width, height, p);
 
     ctx.restore();
-    if (options.retrieving) this.drawScanline(options.time, width, height, p);
+    if (options.retrieving) {
+      this.drawRetrievalBreath(options.time, width, height, options.reducedMotion, p);
+    }
   }
 
   private drawCartographyField(
@@ -794,7 +866,7 @@ export class CortexRenderer {
     ctx.lineCap = "butt";
 
     // Flat crisp medallion disc
-    ctx.fillStyle = p.dark ? "#0B1F3E" : "#03122B";
+    ctx.fillStyle = p.coreFace;
     ctx.beginPath();
     ctx.arc(0, 0, r - 9, 0, Math.PI * 2);
     ctx.fill();
@@ -813,12 +885,12 @@ export class CortexRenderer {
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
-    ctx.strokeStyle = "rgba(244, 239, 230, 0.42)";
+    ctx.strokeStyle = p.coreInk;
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Calm brass center dot
-    ctx.fillStyle = p.dark ? "#C8A97E" : "#E8D4B4";
+    // Calm center dot
+    ctx.fillStyle = p.coreDot;
     ctx.beginPath();
     ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
     ctx.fill();
@@ -845,7 +917,7 @@ export class CortexRenderer {
     ctx.restore();
 
     // Fixed world-space label below medallion (never explodes on mobile zoom!)
-    ctx.font = `600 18px ${DISPLAY_FONT}`;
+    ctx.font = `500 19px ${DISPLAY_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.fillStyle = p.ink;
@@ -931,10 +1003,10 @@ export class CortexRenderer {
       ? rgbaOf(p.inkRgb, p.dark ? 0.14 : 0.08)
       : p.dark
         ? rgbaOf(p.brassRgb, 0.22)
-        : "#03122B";
+        : p.coreFace;
     ctx.fill();
 
-    ctx.fillStyle = solo ? p.muted : p.dark ? "#F4EFE6" : "#FFFFFF";
+    ctx.fillStyle = solo ? p.muted : p.dark ? p.ink : p.onBrass;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(badgeText, bx + badgeW / 2, by + badgeH / 2 + 0.5);
@@ -1040,7 +1112,7 @@ export class CortexRenderer {
     // Subtle crisp inner highlight pin (gives tactile machined token feel)
     ctx.beginPath();
     ctx.arc(node.x, node.y, Math.max(2.6, r * 0.24), 0, Math.PI * 2);
-    ctx.fillStyle = p.dark ? "rgba(255,250,240,0.65)" : "rgba(255,255,255,0.8)";
+    ctx.fillStyle = p.dark ? rgbaOf(p.inkRgb, 0.42) : rgbaOf([252, 248, 240], 0.72);
     ctx.fill();
 
     // Outer strength track ring
@@ -1282,22 +1354,29 @@ export class CortexRenderer {
     ctx.closePath();
   }
 
-  private drawScanline(
+  private drawRetrievalBreath(
     time: number,
     width: number,
     height: number,
+    reduced: boolean,
     p: ArchivalPalette
   ): void {
     const { ctx } = this;
-    const t = (time % 2600) / 2600;
-    const bandWidth = width * 0.32;
-    const x = -bandWidth + t * (width + bandWidth * 2);
-    const grad = ctx.createLinearGradient(x, 0, x + bandWidth, 0);
-    grad.addColorStop(0, rgbaOf(p.brassRgb, 0));
-    grad.addColorStop(0.5, rgbaOf(p.brassRgb, p.dark ? 0.08 : 0.07));
-    grad.addColorStop(1, rgbaOf(p.brassRgb, 0));
-    ctx.fillStyle = grad;
-    ctx.fillRect(x, 0, bandWidth, height);
+    const breath = reduced ? 0.5 : (Math.sin(time * 0.0021) + 1) / 2;
+    const cx = width / 2;
+    const cy = height / 2;
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(width, height) * 0.55);
+    glow.addColorStop(0, rgbaOf(p.brassRgb, (p.dark ? 0.13 : 0.09) + 0.05 * breath));
+    glow.addColorStop(0.55, rgbaOf(p.brassRgb, 0.04));
+    glow.addColorStop(1, rgbaOf(p.brassRgb, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.strokeStyle = rgbaOf(p.brassRgb, 0.16);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.min(width, height) * (0.24 + 0.08 * breath), 0, Math.PI * 2);
+    ctx.stroke();
   }
 }
 

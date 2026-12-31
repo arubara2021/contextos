@@ -43,7 +43,7 @@ export function ReigniteButton({
       <Icon
         name="refresh"
         size={size === "sm" ? 13 : 15}
-        className={firing ? "motion-safe:animate-spin" : undefined}
+        className={firing ? "set-spin" : undefined}
       />
       <span>{firing ? "Reigniting…" : "Reignite"}</span>
     </button>

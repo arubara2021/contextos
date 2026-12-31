@@ -43,31 +43,28 @@ export function DiveStream({
 
   return (
     <div className="dive-stream" ref={streamRef}>
-      <div className="mx-auto flex min-h-full w-full max-w-[780px] flex-col gap-6 md:gap-7">
+      <div className="dive-stream-inner">
         {loadingHistory && messages.length === 0 && (
-          <div className="flex items-start gap-3">
-            <div className="grid h-9 w-9 flex-none place-items-center rounded-[10px] border border-[#03122B]/15 bg-white text-[#8C652D] dark:border-[#E2D1BD]/20 dark:bg-[#0A1D3A] dark:text-[#C8A97E]">
+          <div className="dive-recall">
+            <div className="msg-avatar">
               <Icon name="spark" size={16} />
             </div>
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-[12px] text-[#525B6C] dark:text-[#9E9487]">
-                <span className="font-semibold text-[#03122B] dark:text-[#F4EFE6]">
-                  ContextOS
-                </span>
+            <div className="dive-recall-body" role="status" aria-live="polite">
+              <div className="dive-recall-meta">
+                <span className="dive-recall-name">ContextOS</span>
                 <span>Recalling</span>
               </div>
-              <div
-                className="flex items-center gap-2.5 rounded-[12px] border border-[#8C652D]/25 bg-white px-3.5 py-2.5 dark:border-[#C8A97E]/25 dark:bg-[#0A1D3A]"
-                aria-live="polite"
-              >
-                <span className="flex gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#8C652D] dark:bg-[#C8A97E]" />
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#8C652D]/60 dark:bg-[#C8A97E]/60" />
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#8C652D]/30 dark:bg-[#C8A97E]/30" />
+              <div className="dive-recall-card">
+                <span className="dive-recall-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
                 </span>
-                <span className="text-[12.5px] text-[#344156] dark:text-[#C8BFAE]">
-                  Pulling this dive back from the archive…
-                </span>
+                <span>Pulling this dive back from the archive…</span>
+              </div>
+              <div className="dive-recall-lines" aria-hidden="true">
+                <i />
+                <i />
               </div>
             </div>
           </div>
@@ -86,31 +83,33 @@ export function DiveStream({
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: reduced ? 0.08 : 0.24, ease: EASE_CINEMATIC }}
-            className="flex flex-col gap-2.5 md:pl-12"
+            className="dive-trace"
           >
+            <div className="dive-trace-head">
+              <span className="dive-trace-title">Memory trace</span>
+              {stats && (
+                <span className="dive-trace-stats">
+                  Retrieved {trace.length} ·{" "}
+                  {formatMs(stats.context.retrievalTimeMs)} retrieval ·{" "}
+                  {formatMs(stats.totalDurationMs)} total
+                </span>
+              )}
+            </div>
+
             {analysis && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[12px] font-medium text-[#8C652D] dark:text-[#C8A97E]">
+              <div className="dive-trace-read">
+                <span className="dive-intent">
                   Intent · {analysis.intent.replace(/_/g, " ")}
                 </span>
-                <span className="h-3 w-px bg-[#03122B]/15 dark:bg-[#E2D1BD]/15" />
+                {analysis.keyTerms.length > 0 && (
+                  <span className="dive-trace-sep" aria-hidden="true" />
+                )}
                 {analysis.keyTerms.slice(0, 4).map((term) => (
-                  <span
-                    key={term}
-                    className="rounded-full border border-[#03122B]/15 bg-white px-2.5 py-0.5 text-[12px] text-[#344156] dark:border-[#E2D1BD]/15 dark:bg-[#0A1D3A] dark:text-[#C8BFAE]"
-                  >
+                  <span key={term} className="dive-term">
                     {term}
                   </span>
                 ))}
               </div>
-            )}
-
-            {stats && (
-              <p className="text-[12px] text-[#525B6C] tabular-nums dark:text-[#9E9487]">
-                Retrieved {trace.length} ·{" "}
-                {formatMs(stats.context.retrievalTimeMs)} retrieval ·{" "}
-                {formatMs(stats.totalDurationMs)} total
-              </p>
             )}
 
             <MemoryTrace memories={trace} onInspect={onInspect} />

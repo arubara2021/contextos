@@ -31,6 +31,7 @@ export function ShellLayout() {
   const cortex = location.pathname.startsWith(ROUTES.cortex);
   const settings = location.pathname.startsWith(ROUTES.settings);
   const showHud = !immersive && !cortex && (!settings || isDesktop);
+  const fixedStage = immersive || cortex;
 
   // Single global visualViewport listener across all authenticated routes (rAF-throttled + diff-guarded)
   useEffect(() => {
@@ -146,17 +147,19 @@ export function ShellLayout() {
   }, [navigate]);
 
   return (
-    <div className="relative h-[100dvh] overflow-hidden bg-void text-bone">
-      <div
-        className="pointer-events-none fixed inset-0 z-0"
-        style={{ background: "var(--ambient-bg)" }}
-      />
+    <div className="shell-root">
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
+
+      <div className="shell-ambient" aria-hidden="true" />
 
       <Rail
         immersive={immersive}
         onOpenSearch={() => setCmdOpen(true)}
         searchDisabled={cortex}
       />
+
       <DemoBanner />
 
       {showHud && <TopHud onOpenSearch={() => setCmdOpen(true)} />}
@@ -169,7 +172,11 @@ export function ShellLayout() {
         onJumpToDocument={handleJumpToDocument}
       />
 
-      <main className="relative z-10 h-full lg:pl-[68px]">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={cn("shell-main", fixedStage && "is-fixed")}
+      >
         <Outlet />
       </main>
 
@@ -179,22 +186,18 @@ export function ShellLayout() {
         <div
           aria-label="Development preview indicator"
           className={cn(
-            "fixed z-[38] items-center gap-2 rounded-full border border-[#03122B]/15 bg-white px-3 py-1 shadow-[0_8px_20px_-10px_rgba(3,18,43,0.2)] dark:border-[#E2D1BD]/20 dark:bg-[#0A1D3A]",
-            immersive || settings ? "hidden lg:flex" : "flex",
-            "left-3 top-[calc(60px+env(safe-area-inset-top))]",
-            immersive
-              ? "lg:bottom-auto lg:left-auto lg:right-5 lg:top-[74px]"
-              : "lg:bottom-4 lg:left-[84px] lg:right-auto lg:top-auto"
+            "shell-preview-chip",
+            (immersive || settings) && "is-desktop-only",
+            immersive && "is-immersive",
+            cortex && "is-cortex"
           )}
         >
-          <span className="h-1.5 w-1.5 flex-none rounded-full bg-[#8C6D3F] dark:bg-[#C8A97E]" />
-          <span className="text-[12px] font-medium text-[#03122B] dark:text-[#F4EFE6]">
-            Preview
-          </span>
+          <span className="shell-preview-dot" aria-hidden="true" />
+          <span className="shell-preview-label">Preview</span>
           <button
             type="button"
             onClick={handleExitPreview}
-            className="rounded-full border border-[#03122B]/15 bg-[#03122B]/[0.05] px-2.5 py-0.5 text-[11.5px] font-medium text-[#344156] transition-colors hover:bg-[#03122B] hover:text-[#FAF6EF] dark:border-[#E2D1BD]/20 dark:bg-[#F4EFE6]/[0.08] dark:text-[#E2D1BD] dark:hover:bg-[#F4EFE6] dark:hover:text-[#020D24] touch-manipulation"
+            className="shell-preview-exit"
           >
             Exit
           </button>

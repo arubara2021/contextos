@@ -84,20 +84,17 @@ export function DocumentUpload({ upload, onUploaded }: DocumentUploadProps) {
   };
 
   return (
-    <section className="flex flex-col rounded-2xl border border-line bg-coal/90 p-5 shadow-soft">
-      <div className="mb-3.5 flex items-center justify-between gap-2">
-        <span className="font-mono text-[12px] font-medium  tracking-[0.01em] text-stone">
-          New ingestion
-        </span>
-        <span className="font-mono text-[12px]  tracking-[0.01em] text-faint">
-          {formatBytes(MAX_UPLOAD_BYTES)} max
-        </span>
+    <section className="arc-panel arc-upload" aria-label="New ingestion">
+      <div className="arc-panel-head">
+        <h2 className="arc-panel-title">New ingestion</h2>
+        <span className="arc-panel-meta">{formatBytes(MAX_UPLOAD_BYTES)} max</span>
       </div>
 
       <div
         role="button"
         tabIndex={0}
         aria-label="Upload a document"
+        aria-busy={uploading || undefined}
         onClick={() => inputRef.current?.click()}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
@@ -112,35 +109,21 @@ export function DocumentUpload({ upload, onUploaded }: DocumentUploadProps) {
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         className={cn(
-          "group relative flex min-h-[220px] flex-1 cursor-pointer flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl border-2 border-dashed px-5 py-7 text-center transition-[border-color,background-color,box-shadow,transform] duration-200 ease-out-expo active:scale-[0.99]",
-          dragging
-            ? "border-ember bg-ember-faint shadow-ember"
-            : uploading
-              ? "border-mineral/50 bg-mineral-faint/60"
-              : "border-line-strong bg-soot/40 hover:border-ember/45 hover:bg-soot/75"
+          "arc-upload-main",
+          dragging && "is-dragging",
+          uploading && "is-uploading"
         )}
       >
-        {/* Static upload indicator ? no looping sweep */}
         {uploading && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-1 overflow-hidden bg-mineral/15"
-          >
-            <div className="h-full w-1/2 rounded-full bg-ember/80" />
+          <div className="arc-upload-bar" aria-hidden="true">
+            <div className="arc-upload-bar-fill" />
           </div>
         )}
 
-        <span
-          className={cn(
-            "grid h-14 w-14 place-items-center rounded-2xl border transition-[transform,border-color,background-color,color] duration-200 ease-out-expo",
-            dragging || uploading
-              ? "border-ember/40 bg-ember-faint text-ember"
-              : "border-line-strong bg-coal text-stone group-hover:border-ember/35 group-hover:text-ember"
-          )}
-        >
+        <span className="arc-upload-seal" aria-hidden="true">
           <Icon
             name={uploading ? "refresh" : "upload"}
-            size={23}
+            size={22}
             className={cn(
               uploading && "motion-safe:animate-spin",
               dragging && "-translate-y-0.5"
@@ -149,32 +132,25 @@ export function DocumentUpload({ upload, onUploaded }: DocumentUploadProps) {
         </span>
 
         {uploading ? (
-          <div className="max-w-full space-y-1.5">
-            <p className="truncate font-display text-xl font-semibold tracking-[-0.015em] text-bone">
-              {fileName}
-            </p>
-            <p className="font-mono text-[12px]  tracking-[0.01em] text-mineral">
-              Uploading &amp; distilling into concepts…
-            </p>
+          <div className="min-w-0 max-w-full" role="status">
+            <p className="arc-upload-name">{fileName}</p>
+            <p className="arc-upload-status">Uploading &amp; distilling into concepts…</p>
           </div>
         ) : (
-          <div className="space-y-2">
-            <p className="font-display text-2xl font-semibold tracking-[-0.02em] text-bone">
+          <div>
+            <p className="arc-upload-title">
               {dragging ? "Release to ingest" : "Drop a file or tap to browse"}
             </p>
-            <p className="mx-auto max-w-[36ch] text-[13.5px] leading-relaxed text-stone">
+            <p className="arc-upload-copy">
               One extraction pass turns raw text into connected, retrievable memories.
             </p>
           </div>
         )}
 
         {!uploading && (
-          <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+          <div className="arc-formats" aria-hidden="true">
             {FORMAT_BADGES.map((fmt) => (
-              <span
-                key={fmt}
-                className="rounded-md border border-line bg-coal/90 px-2 py-0.5 font-mono text-[12px]  tracking-[0.01em] text-faint"
-              >
+              <span key={fmt} className="arc-fmt">
                 {fmt}
               </span>
             ))}
@@ -191,15 +167,12 @@ export function DocumentUpload({ upload, onUploaded }: DocumentUploadProps) {
       />
 
       {error && (
-        <p
-          role="alert"
-          className="mt-3 rounded-xl border border-flare/30 bg-flare/10 px-3.5 py-2 text-[12.5px] font-medium text-flare"
-        >
+        <p role="alert" className="arc-alert arc-upload-error">
           {error}
         </p>
       )}
 
-      <p className="mt-3.5 font-mono text-[12px]  tracking-[0.01em] text-faint">
+      <p className="arc-upload-foot">
         One extraction pass per document · retrieval stays free forever
       </p>
     </section>

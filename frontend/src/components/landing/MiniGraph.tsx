@@ -42,9 +42,12 @@ const EDGES: Array<[number, number]> = [
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 
+type Rgb = [number, number, number];
+const tri = (rgb: Rgb, alpha: number) => `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
+
 /**
- * Architectural monochrome + brass draggable constellation map.
- * Flat drafted rings and crisp labels instead of glossy rainbow spheres.
+ * Draggable constellation map rendered from the live theme palette. Flat,
+ * engraved catalog marks — no glossy spheres, no hard-coded colors.
  */
 export function MiniGraph() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -85,35 +88,35 @@ export function MiniGraph() {
     };
 
     const draw = () => {
-      const isDark = theme.mode === "dark";
-      const ink = isDark ? "244, 239, 230" : "3, 18, 43";
-      const brass = isDark ? "200, 169, 126" : "140, 109, 63";
-      const surface = isDark ? "#07172E" : "#EFE7DA";
+      const ink = theme.fgPrimaryRgb;
+      const brand = theme.accentRgb;
+      const patina = theme.accent2Rgb;
+      const nodeFill = theme.surface2;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
 
-      // Subtle concentric drafting arcs
-      ctx.strokeStyle = `rgba(${ink}, 0.09)`;
+      // Engraved orbit rings
+      ctx.strokeStyle = tri(ink, 0.08);
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.ellipse(W * 0.5, H * 0.5, W * 0.36, H * 0.33, -0.18, 0, Math.PI * 2);
+      ctx.ellipse(W * 0.5, H * 0.5, W * 0.37, H * 0.34, -0.18, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.setLineDash([2, 6]);
+      ctx.setLineDash([2, 7]);
       ctx.beginPath();
-      ctx.ellipse(W * 0.5, H * 0.5, W * 0.21, H * 0.2, 0.22, 0, Math.PI * 2);
+      ctx.ellipse(W * 0.5, H * 0.5, W * 0.22, H * 0.2, 0.22, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
 
       const activeIdx = drag >= 0 ? drag : hover >= 0 ? hover : 0;
 
-      // Clean straight architectural edges
+      // Straight architectural edges
       for (const [a, b] of EDGES) {
         const p = toCanvas(nodes[a].nx, nodes[a].ny);
         const q = toCanvas(nodes[b].nx, nodes[b].ny);
         const hot = a === activeIdx || b === activeIdx;
-        ctx.strokeStyle = hot ? `rgba(${brass}, 0.78)` : `rgba(${ink}, 0.16)`;
+        ctx.strokeStyle = hot ? tri(brand, 0.72) : tri(ink, 0.15);
         ctx.lineWidth = hot ? 1.4 : 0.9;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
@@ -121,10 +124,10 @@ export function MiniGraph() {
         ctx.stroke();
       }
 
-      // Flat coordinate nodes with subtle labels
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      const compact = W < 360;
+      const compact = W < 260;
+      const labelSize = W < 380 ? 10.2 : 11.5;
 
       for (let i = 0; i < nodes.length; i++) {
         const n = nodes[i];
@@ -134,31 +137,46 @@ export function MiniGraph() {
           ([a, b]) => (a === activeIdx && b === i) || (b === activeIdx && a === i)
         );
 
+        // Soft lamplight halo behind the selected node
+        if (isActive) {
+          const halo = ctx.createRadialGradient(p.x, p.y, n.r, p.x, p.y, n.r + 26);
+          halo.addColorStop(0, tri(brand, 0.18));
+          halo.addColorStop(1, tri(brand, 0));
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, n.r + 26, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
         // Outer ring
         ctx.beginPath();
         ctx.arc(p.x, p.y, n.r + (isActive ? 6 : 3.5), 0, Math.PI * 2);
-        ctx.fillStyle = surface;
+        ctx.fillStyle = nodeFill;
         ctx.fill();
-        ctx.strokeStyle =
-          isActive || n.accent
-            ? `rgba(${brass}, ${isActive ? 0.95 : 0.55})`
-            : `rgba(${ink}, ${linked ? 0.45 : 0.22})`;
+        ctx.strokeStyle = isActive || n.accent
+          ? tri(brand, isActive ? 0.95 : 0.58)
+          : tri(ink, linked ? 0.48 : 0.24);
         ctx.lineWidth = isActive ? 1.4 : 1;
         ctx.stroke();
 
-        // Inner flat dot
+        // Inner dot
         ctx.beginPath();
         ctx.arc(p.x, p.y, n.r * 0.62, 0, Math.PI * 2);
-        ctx.fillStyle =
-          isActive || n.accent
-            ? `rgba(${brass}, 0.95)`
-            : `rgba(${ink}, ${linked ? 0.85 : 0.45})`;
+        ctx.fillStyle = n.accent
+          ? tri(brand, 0.95)
+          : isActive
+            ? tri(patina, 0.95)
+            : tri(ink, linked ? 0.86 : 0.48);
         ctx.fill();
 
         if (!compact || isActive || i === 0) {
-          ctx.font = `${isActive ? 600 : 500} 11px "DM Sans", system-ui, sans-serif`;
-          ctx.fillStyle = isActive ? `rgba(${ink}, 0.96)` : `rgba(${ink}, 0.58)`;
-          const offsetY = n.ny > 0.72 ? -(n.r + 16) : n.r + 16;
+          ctx.font = `${isActive ? 600 : 500} ${labelSize}px "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif`;
+          ctx.lineJoin = "round";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = nodeFill;
+          const offsetY = n.ny > 0.72 ? -(n.r + 17) : n.r + 17;
+          ctx.strokeText(n.label, p.x, p.y + offsetY);
+          ctx.fillStyle = tri(ink, isActive ? 0.96 : 0.66);
           ctx.fillText(n.label, p.x, p.y + offsetY);
         }
       }
@@ -200,8 +218,8 @@ export function MiniGraph() {
     const onMove = (event: PointerEvent) => {
       const { x, y } = localXY(event);
       if (drag >= 0) {
-        nodes[drag].nx = clamp((x - dragOffsetX) / W, 0.08, 0.92);
-        nodes[drag].ny = clamp((y - dragOffsetY) / H, 0.1, 0.9);
+        nodes[drag].nx = clamp((x - dragOffsetX) / W, 0.09, 0.91);
+        nodes[drag].ny = clamp((y - dragOffsetY) / H, 0.12, 0.88);
         moved = true;
         schedule();
         return;
@@ -217,8 +235,8 @@ export function MiniGraph() {
     const onUp = (event: PointerEvent) => {
       if (drag >= 0) {
         if (!moved) {
-          nodes[drag].nx = clamp(nodes[drag].nx + 0.025, 0.08, 0.92);
-          moved = true;
+          // A plain tap nudges the node slightly so touch users see feedback.
+          nodes[drag].ny = clamp(nodes[drag].ny + 0.012, 0.12, 0.88);
         }
         drag = -1;
         canvas.style.cursor = "grab";
@@ -267,9 +285,10 @@ export function MiniGraph() {
     <div ref={wrapRef} className="lp-constellation">
       <canvas
         ref={canvasRef}
-        aria-label="Interactive architectural memory graph. Drag any node to reposition."
+        role="img"
+        aria-label="Interactive memory graph with eight connected concepts. Drag a node, or tap one, to rearrange the constellation."
       />
-      <span className="lp-constellation-hint">Drag nodes to reposition</span>
+      <span className="lp-constellation-hint">Drag nodes to rearrange</span>
     </div>
   );
 }

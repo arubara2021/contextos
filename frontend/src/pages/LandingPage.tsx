@@ -1,21 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useAuthContext } from "../auth/AuthProvider";
 import { enterDevPreview } from "../api";
 import { ROUTES } from "../constants";
 import { Logo } from "../components/shared/Logo";
 import { Icon } from "../components/shared/Icon";
 import { ThemeToggle } from "../components/shared/ThemeToggle";
-import { SPRING_CRISP } from "../components/shared/MotionPrimitives";
+import { Magnetic, SPRING_CRISP } from "../components/shared/MotionPrimitives";
+import { useSmoothScroll, scrollToSection } from "../components/system/SmoothScroll";
 import { DecayDemo } from "../components/landing/DecayDemo";
 import { MiniGraph } from "../components/landing/MiniGraph";
 import { DemoEntry } from "../components/landing/DemoEntry";
 import {
   EngineMicroDiagram,
   MemoryTopography,
-  PipelineSpine,
 } from "../components/landing/Schematics";
+
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const NAV_LINKS = [
   { label: "Model", id: "model" },
@@ -28,7 +33,7 @@ const PIPELINE = [
   {
     step: "01",
     title: "Feed it anything",
-    body: "Drop in PDFs, DOCX, markdown, notes or source files. Parsed and structured once locally — never re-read on future queries.",
+    body: "Drop in PDFs, DOCX, markdown, notes or source files. Parsed and structured once — never re-read on future queries.",
     meta: "Zero duplicate token spend",
   },
   {
@@ -108,10 +113,6 @@ const DIVE_SCENARIOS = [
   },
 ];
 
-function scrollToId(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
 function DivePreview() {
   const [idx, setIdx] = useState(0);
   const reduced = useReducedMotion();
@@ -151,7 +152,14 @@ function DivePreview() {
         </div>
       </div>
 
-      <div className="lp-transcript-body" role="tabpanel" key={sc.short}>
+      <motion.div
+        key={sc.short}
+        className="lp-transcript-body"
+        role="tabpanel"
+        initial={reduced ? false : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.42, ease: [0.23, 1, 0.32, 1] }}
+      >
         <p className="lp-transcript-q">{sc.q}</p>
         <div className="lp-transcript-traces">
           {sc.traces.map((trace, i) => (
@@ -162,7 +170,7 @@ function DivePreview() {
           ))}
         </div>
         <p className="lp-transcript-a">{sc.a}</p>
-      </div>
+      </motion.div>
 
       <div className="lp-transcript-foot">
         <span className="lp-transcript-bar" aria-hidden="true">
@@ -171,7 +179,7 @@ function DivePreview() {
             style={{ width: `${(sc.budget / 20) * 100}%` }}
           />
         </span>
-        <span>
+        <span className="lp-transcript-stat">
           {sc.budget}/20 slots · {sc.latency}
         </span>
       </div>
@@ -182,18 +190,231 @@ function DivePreview() {
 export function LandingPage() {
   const { isAuthenticated, initializing } = useAuthContext();
   const navigate = useNavigate();
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const lenis = useSmoothScroll();
+  const root = useRef<HTMLDivElement>(null);
+
   const [scrolled, setScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState<string | null>(null);
   const authed = isAuthenticated && !initializing;
 
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const onScroll = () => setScrolled(el.scrollTop > 28);
+    const onScroll = () => setScrolled(window.scrollY > 14);
     onScroll();
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const sections = [...NAV_LINKS.map((link) => link.id), "demo"]
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (!sections.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible) setActiveSection(visible.target.id);
+      },
+      { rootMargin: "-38% 0px -52% 0px", threshold: [0, 0.2, 0.5] }
+    );
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
+  useGSAP(
+    () => {
+      if (!root.current) return;
+      const q = gsap.utils.selector(root);
+
+      // The brass thread runs exactly from the first step dot to the last.
+      const stepsWrap = q(".lp-steps-wrap")[0] as HTMLElement | undefined;
+      const stepEls = q(".lp-step") as HTMLElement[];
+      const syncThread = () => {
+        if (!stepsWrap || !stepEls.length) return;
+        const last = stepEls[stepEls.length - 1];
+        stepsWrap.style.setProperty("--lp-thread-h", `${last.offsetTop}px`);
+      };
+      syncThread();
+      ScrollTrigger.addEventListener("refresh", syncThread);
+      const threadObserver = stepsWrap ? new ResizeObserver(syncThread) : null;
+      if (threadObserver && stepsWrap) threadObserver.observe(stepsWrap);
+      void document.fonts?.ready.then(syncThread);
+      const releaseThread = () => {
+        ScrollTrigger.removeEventListener("refresh", syncThread);
+        threadObserver?.disconnect();
+      };
+
+      if (reduced) return releaseThread;
+
+      // Navigation settles in first.
+      if (q(".lp-nav")[0]) {
+        gsap.from(q(".lp-nav")[0], {
+          y: -14,
+          opacity: 0,
+          duration: 0.7,
+          ease: "expo.out",
+          clearProps: "transform,opacity",
+        });
+      }
+
+      // Staged hero entrance: masked headline lines, then supporting copy.
+      const tl = gsap.timeline({ defaults: { ease: "expo.out" }, delay: 0.06 });
+      tl.from(q(".lp-hero .mask-line > span"), {
+        yPercent: 115,
+        duration: 1.05,
+        stagger: 0.085,
+        clearProps: "transform",
+      })
+        .from(
+          q(".lp-hero-copy .lp-lede"),
+          { y: 16, opacity: 0, duration: 0.75, clearProps: "transform,opacity" },
+          "-=0.68"
+        )
+        .from(
+          q(".lp-hero-actions .lp-anim"),
+          {
+            y: 12,
+            opacity: 0,
+            duration: 0.6,
+            stagger: 0.07,
+            clearProps: "transform,opacity",
+          },
+          "-=0.52"
+        )
+        .from(
+          q(".lp-facts > *"),
+          {
+            y: 12,
+            opacity: 0,
+            duration: 0.55,
+            stagger: 0.06,
+            clearProps: "transform,opacity",
+          },
+          "-=0.46"
+        )
+        .from(
+          q(".lp-hero-art-inner"),
+          {
+            opacity: 0,
+            y: 26,
+            scale: 0.985,
+            duration: 1.05,
+            clearProps: "transform,opacity",
+          },
+          "-=1.0"
+        )
+        .from(
+          q(".lp-topo-node"),
+          { opacity: 0, duration: 0.5, stagger: 0.035, clearProps: "opacity" },
+          "-=0.6"
+        );
+
+      // Hero plate drifts gently as the page scrolls past.
+      const hero = q(".lp-hero")[0];
+      const heroArt = q(".lp-hero-art-inner")[0];
+      if (hero && heroArt) {
+        gsap.to(heroArt, {
+          yPercent: -7,
+          ease: "none",
+          scrollTrigger: {
+            trigger: hero,
+            start: "top top",
+            end: "bottom top",
+            scrub: true,
+          },
+        });
+      }
+
+      // Section intros
+      gsap.utils.toArray<HTMLElement>(".lp-reveal-head", root.current).forEach((el) => {
+        gsap.from(el, {
+          y: 28,
+          opacity: 0,
+          duration: 0.85,
+          ease: "expo.out",
+          clearProps: "transform,opacity",
+          scrollTrigger: { trigger: el, start: "top 84%", once: true },
+        });
+      });
+
+      // Showcase plates uncover with a soft clip reveal.
+      gsap.utils.toArray<HTMLElement>(".lp-showcase-visual", root.current).forEach((el) => {
+        gsap.fromTo(
+          el,
+          { clipPath: "inset(6% 5% 6% 5% round 20px)", y: 34, opacity: 0.35 },
+          {
+            clipPath: "inset(0% 0% 0% 0% round 20px)",
+            y: 0,
+            opacity: 1,
+            duration: 1.05,
+            ease: "expo.out",
+            clearProps: "clipPath,transform,opacity",
+            scrollTrigger: { trigger: el, start: "top 84%", once: true },
+          }
+        );
+      });
+
+      // Life of a memory: thread draws with scroll, steps light as they enter.
+      const stepsEl = q(".lp-steps")[0];
+      if (stepsEl) {
+        gsap.fromTo(
+          q(".lp-thread-fill"),
+          { scaleY: 0 },
+          {
+            scaleY: 1,
+            ease: "none",
+            scrollTrigger: {
+              trigger: stepsEl,
+              start: "top 68%",
+              end: "bottom 72%",
+              scrub: 0.5,
+            },
+          }
+        );
+        gsap.utils.toArray<HTMLElement>(".lp-step", root.current).forEach((step) => {
+          ScrollTrigger.create({
+            trigger: step,
+            start: "top 70%",
+            end: "bottom 45%",
+            toggleClass: { targets: step, className: "is-lit" },
+          });
+        });
+      }
+
+      // Engine ledger rows
+      gsap.utils.toArray<HTMLElement>(".lp-spec-row", root.current).forEach((row) => {
+        gsap.from(row, {
+          y: 22,
+          opacity: 0,
+          duration: 0.75,
+          ease: "expo.out",
+          clearProps: "transform,opacity",
+          scrollTrigger: { trigger: row, start: "top 86%", once: true },
+        });
+      });
+
+      // After Hours sandbox
+      const sandbox = q(".lp-sandbox")[0];
+      if (sandbox) {
+        gsap.from(q(".lp-sandbox-action"), {
+          y: 30,
+          opacity: 0,
+          duration: 0.9,
+          ease: "expo.out",
+          clearProps: "transform,opacity",
+          scrollTrigger: { trigger: sandbox, start: "top 78%", once: true },
+        });
+      }
+
+      return releaseThread;
+    },
+    { scope: root, dependencies: [reduced] }
+  );
+
+  const goTo = (id: string) => scrollToSection(id, lenis, -70);
 
   const openDevPreview = () => {
     enterDevPreview();
@@ -201,32 +422,51 @@ export function LandingPage() {
   };
 
   return (
-    <div ref={scrollRef} className="lp">
-      <div aria-hidden="true" className="lp-backdrop" />
+    <div ref={root} className="lp">
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
 
       <header className={`lp-nav${scrolled ? " is-scrolled" : ""}`}>
         <div className="lp-nav-inner">
           <button
             type="button"
-            onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
+            onClick={() =>
+              lenis
+                ? lenis.scrollTo(0, { duration: 1.1 })
+                : window.scrollTo({ top: 0, behavior: "smooth" })
+            }
             className="lp-brand"
             aria-label="ContextOS home"
           >
-            <Logo size={24} />
+            <Logo size={26} />
             <span className="lp-brand-word">ContextOS</span>
           </button>
 
           <nav className="lp-nav-links" aria-label="Sections">
-            {NAV_LINKS.map((link) => (
-              <button
-                key={link.id}
-                type="button"
-                onClick={() => scrollToId(link.id)}
-                className="lp-nav-link"
-              >
-                {link.label}
-              </button>
-            ))}
+            {NAV_LINKS.map((link) => {
+              const active = activeSection === link.id;
+              return (
+                <button
+                  key={link.id}
+                  type="button"
+                  onClick={() => goTo(link.id)}
+                  className={`lp-nav-link${active ? " is-active" : ""}`}
+                  aria-current={active ? "true" : undefined}
+                >
+                  {active && !reduced && (
+                    <motion.span
+                      layoutId="lp-nav-underline"
+                      aria-hidden="true"
+                      className="lp-nav-underline"
+                      transition={SPRING_CRISP}
+                    />
+                  )}
+                  {active && reduced && <span aria-hidden="true" className="lp-nav-underline" />}
+                  {link.label}
+                </button>
+              );
+            })}
           </nav>
 
           <div className="lp-nav-actions">
@@ -253,12 +493,25 @@ export function LandingPage() {
         </div>
       </header>
 
-      <main className="lp-main">
+      <main className="lp-main" id="main" tabIndex={-1}>
         {/* Hero */}
-        <section className="lp-wrap lp-hero">
+        <section className="lp-wrap lp-hero" aria-labelledby="lp-hero-title">
           <div className="lp-hero-copy">
-            <h1 className="lp-h1">
-              A second brain that remembers — and stays honest about forgetting.
+            <h1 id="lp-hero-title" className="lp-h1">
+              <span className="mask-line">
+                <span>A second brain</span>
+              </span>
+              <span className="mask-line">
+                <span>that remembers —</span>
+              </span>
+              <span className="mask-line">
+                <span>and stays honest</span>
+              </span>
+              <span className="mask-line">
+                <span>
+                  about <em>forgetting</em>.
+                </span>
+              </span>
             </h1>
 
             <p className="lp-lede">
@@ -269,31 +522,31 @@ export function LandingPage() {
 
             <div className="lp-hero-actions">
               {authed ? (
-                <Link to={ROUTES.cortex} className="btn-orbit btn-orbit--primary">
-                  Enter the Cortex
-                  <Icon name="cortex" size={15} />
-                </Link>
+                <Magnetic>
+                  <Link to={ROUTES.cortex} className="btn-orbit btn-orbit--primary lp-anim">
+                    Enter the Cortex
+                    <Icon name="cortex" size={15} />
+                  </Link>
+                </Magnetic>
               ) : (
-                <Link to={ROUTES.signup} className="btn-orbit btn-orbit--primary">
-                  Start free
-                  <Icon name="plus" size={15} />
-                </Link>
+                <Magnetic>
+                  <Link to={ROUTES.signup} className="btn-orbit btn-orbit--primary lp-anim">
+                    Start free
+                    <Icon name="plus" size={15} />
+                  </Link>
+                </Magnetic>
               )}
 
               <button
                 type="button"
-                onClick={() => scrollToId("model")}
-                className="btn-orbit btn-orbit--ghost"
+                onClick={() => goTo("model")}
+                className="btn-orbit btn-orbit--ghost lp-anim"
               >
                 Explore decay model
               </button>
 
               {import.meta.env.DEV && (
-                <button
-                  type="button"
-                  onClick={openDevPreview}
-                  className="lp-dev-link"
-                >
+                <button type="button" onClick={openDevPreview} className="lp-dev-link lp-anim">
                   Preview app
                 </button>
               )}
@@ -316,15 +569,26 @@ export function LandingPage() {
           </div>
 
           <div className="lp-hero-art">
-            <MemoryTopography />
+            <div className="lp-hero-art-inner">
+              <div className="lp-hero-plate">
+                <MemoryTopography />
+              </div>
+              <p className="lp-plate-cap">
+                <span className="lp-plate-no">Plate I</span>
+                The memory field — every concept carries its kind and its remaining
+                strength.
+              </p>
+            </div>
           </div>
         </section>
 
         {/* Retention model */}
         <section id="model" className="lp-section">
           <div className="lp-wrap">
-            <div className="lp-sec-head">
-              <h2 className="lp-h2">Strength behaves like temperature.</h2>
+            <div className="lp-section-head lp-reveal-head">
+              <h2 className="lp-h2">
+                Strength behaves like <em>temperature</em>.
+              </h2>
               <p className="lp-sec-lede">
                 Pick a memory, inspect its exponential decay curve, and recall it
                 when it cools. The same importance-weighted curve governs every
@@ -337,9 +601,11 @@ export function LandingPage() {
 
         {/* Pipeline */}
         <section id="pipeline" className="lp-section">
-          <div className="lp-wrap lp-pipeline">
-            <div className="lp-pipeline-intro">
-              <h2 className="lp-h2">One pass in. Recall forever.</h2>
+          <div className="lp-wrap lp-pipeline-grid">
+            <div className="lp-pipeline-intro lp-reveal-head">
+              <h2 className="lp-h2">
+                One pass in. <em>Recall forever.</em>
+              </h2>
               <p className="lp-sec-lede">
                 Instead of dumping raw text chunks into every prompt, ContextOS
                 structures your knowledge once inside a single transactional
@@ -350,12 +616,15 @@ export function LandingPage() {
               </blockquote>
             </div>
 
-            <div className="lp-pipeline-track">
-              <PipelineSpine />
+            <div className="lp-steps-wrap">
+              <span className="lp-thread" aria-hidden="true">
+                <span className="lp-thread-fill" />
+              </span>
               <ol className="lp-steps">
                 {PIPELINE.map((item) => (
                   <li key={item.step} className="lp-step">
-                    <div className="lp-step-top">
+                    <span className="lp-step-dot" aria-hidden="true" />
+                    <div className="lp-step-head">
                       <span className="lp-step-num">{item.step}</span>
                       <h3 className="lp-step-title">{item.title}</h3>
                       <span className="lp-step-meta">{item.meta}</span>
@@ -368,18 +637,20 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Surfaces: alternating editorial bands, zero notched card grids */}
+        {/* Surfaces */}
         <section id="surfaces" className="lp-section">
           <div className="lp-wrap">
-            <div className="lp-sec-head">
-              <h2 className="lp-h2">Read it as a place. Talk to it as a mind.</h2>
+            <div className="lp-section-head lp-reveal-head">
+              <h2 className="lp-h2">
+                Read it as a place. <em>Talk to it as a mind.</em>
+              </h2>
               <p className="lp-sec-lede">
                 Cortex maps every concept spatially. Dive turns those connected
                 concepts into cited, memory-aware conversations.
               </p>
             </div>
 
-            <div className="lp-showcase-row">
+            <div className="lp-showcase">
               <div className="lp-showcase-copy">
                 <h3 className="lp-showcase-title">The Cortex</h3>
                 <p className="lp-showcase-lede">
@@ -393,14 +664,27 @@ export function LandingPage() {
                   <li>Inspector for every concept, edge and source document</li>
                 </ul>
               </div>
-              <div className="lp-showcase-visual lp-showcase-visual--map">
-                <MiniGraph />
+              <div className="lp-showcase-visual">
+                <div className="lp-plate lp-plate--graph">
+                  <MiniGraph />
+                </div>
+                <p className="lp-plate-cap">
+                  <span className="lp-plate-no">Plate II</span>
+                  The Cortex — eight concepts, twelve threads. Drag a node to
+                  rearrange the field.
+                </p>
               </div>
             </div>
 
-            <div className="lp-showcase-row lp-showcase-row--reverse">
+            <div className="lp-showcase lp-showcase--reverse">
               <div className="lp-showcase-visual">
-                <DivePreview />
+                <div className="lp-plate lp-plate--transcript">
+                  <DivePreview />
+                </div>
+                <p className="lp-plate-cap">
+                  <span className="lp-plate-no">Plate III</span>
+                  The Dive — each answer carries the memories that shaped it.
+                </p>
               </div>
               <div className="lp-showcase-copy">
                 <h3 className="lp-showcase-title">The Dive</h3>
@@ -419,11 +703,13 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Engine specification ledger (no 3-column gradient-top cards) */}
+        {/* Engine */}
         <section id="engine" className="lp-section">
           <div className="lp-wrap">
-            <div className="lp-sec-head">
-              <h2 className="lp-h2">Built for clarity, not bloat.</h2>
+            <div className="lp-section-head lp-reveal-head">
+              <h2 className="lp-h2">
+                Built for clarity, <em>not bloat</em>.
+              </h2>
               <p className="lp-sec-lede">
                 Three durable primitives power the whole experience on top of
                 CockroachDB and multi-provider LLM routing.
@@ -450,27 +736,40 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Deep felt-navy horizon band: live sandbox + closing invitation */}
-        <DemoEntry />
+        {/* After Hours: live sandbox + closing invitation */}
+        <section id="demo" className="lp-afterhours">
+          <div className="lp-wrap">
+            <DemoEntry />
 
-        <div className="lp-horizon-cta-band">
-          <div className="lp-wrap lp-closing-actions">
-            {authed ? (
-              <Link to={ROUTES.dive} className="btn-orbit btn-orbit--primary lp-inv-primary">
-                Enter the Dive
-                <Icon name="dive" size={15} />
-              </Link>
-            ) : (
-              <Link to={ROUTES.signup} className="btn-orbit btn-orbit--primary lp-inv-primary">
-                Start free
-                <Icon name="plus" size={15} />
-              </Link>
-            )}
-            <Link to={ROUTES.login} className="btn-orbit btn-orbit--ghost lp-inv-ghost">
-              Sign in
-            </Link>
+            <div className="lp-closing">
+              <div>
+                <h2 className="lp-closing-title">
+                  Give your AI a memory that <em>ages honestly</em>.
+                </h2>
+                <p className="lp-closing-copy">
+                  Inspect every memory trace openly and stop feeding the same
+                  documents back into every prompt.
+                </p>
+              </div>
+              <div className="lp-closing-actions">
+                {authed ? (
+                  <Link to={ROUTES.dive} className="btn-orbit btn-orbit--primary lp-inv-primary">
+                    Enter the Dive
+                    <Icon name="dive" size={15} />
+                  </Link>
+                ) : (
+                  <Link to={ROUTES.signup} className="btn-orbit btn-orbit--primary lp-inv-primary">
+                    Start free
+                    <Icon name="plus" size={15} />
+                  </Link>
+                )}
+                <Link to={ROUTES.login} className="btn-orbit btn-orbit--ghost lp-inv-ghost">
+                  Sign in
+                </Link>
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
       </main>
 
       <footer className="lp-footer">
@@ -482,14 +781,11 @@ export function LandingPage() {
           </div>
           <nav className="lp-footer-links" aria-label="Footer">
             {NAV_LINKS.map((link) => (
-              <button
-                key={link.id}
-                type="button"
-                onClick={() => scrollToId(link.id)}
-              >
+              <button key={link.id} type="button" onClick={() => goTo(link.id)}>
                 {link.label}
               </button>
             ))}
+            <Link to={ROUTES.login}>Sign in</Link>
           </nav>
         </div>
       </footer>

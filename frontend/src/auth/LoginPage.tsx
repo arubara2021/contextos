@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuthContext } from "./AuthProvider";
 import { enterDevPreview, exitDevPreview } from "../api";
 import { ROUTES } from "../constants";
@@ -9,6 +9,7 @@ import { AuthFormPanel } from "../components/auth/AuthFormPanel";
 import { AuthField } from "../components/auth/AuthField";
 import { AuthPasswordField } from "../components/auth/AuthPasswordField";
 import { Button } from "../components/shared/Button";
+import { Icon } from "../components/shared/Icon";
 
 export function LoginPage() {
   const { login, isAuthenticated, authenticating, error, clearError } =
@@ -97,7 +98,11 @@ export function LoginPage() {
     <AuthLayout
       brand={
         <AuthBrandScene
-          title="Memories that stay legible."
+          title={
+            <>
+              Memories that stay <em>legible.</em>
+            </>
+          }
           subtitle="Documents and conversations become living knowledge — extracted once, retrieved cleanly, and honest about what is fading."
           facts={[
             { value: "1024-d", label: "Dense vectors" },
@@ -109,76 +114,84 @@ export function LoginPage() {
     >
       <AuthFormPanel
         mode="login"
-        title="Welcome back."
+        title={
+          <>
+            Welcome <em>back.</em>
+          </>
+        }
         subtitle="Sign in to return to your memory archive."
       >
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-          {error && (
-            <div
-              className="rounded-[11px] border border-[#B4233C]/35 bg-[#B4233C]/10 px-3.5 py-2.5 text-[13px] font-medium text-[#8F192E] dark:border-[#F28496]/35 dark:bg-[#F28496]/10 dark:text-[#FFD1D9]"
-              role="alert"
+        <>
+          <form onSubmit={handleSubmit} className="auth-form" noValidate>
+            {error && (
+              <div className="auth-alert" role="alert">
+                {error}
+              </div>
+            )}
+
+            <AuthField
+              label="Email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              enterKeyHint="next"
+              placeholder="you@archive.dev"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (fieldErrors.email) {
+                  setFieldErrors((current) => ({ ...current, email: undefined }));
+                }
+                if (error) clearError();
+              }}
+              error={fieldErrors.email}
+            />
+
+            <AuthPasswordField
+              label="Password"
+              autoComplete="current-password"
+              enterKeyHint="done"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (fieldErrors.password) {
+                  setFieldErrors((current) => ({ ...current, password: undefined }));
+                }
+                if (error) clearError();
+              }}
+              error={fieldErrors.password}
+            />
+
+            <Button
+              type="submit"
+              variant="primary"
+              block
+              loading={authenticating}
+              className="auth-submit"
             >
-              {error}
-            </div>
-          )}
+              {authenticating ? "Opening the archive…" : "Enter the archive"}
+            </Button>
 
-          <AuthField
-            label="Email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            autoCorrect="off"
-            enterKeyHint="next"
-            placeholder="you@archive.dev"
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              if (fieldErrors.email) {
-                setFieldErrors((current) => ({ ...current, email: undefined }));
-              }
-              if (error) clearError();
-            }}
-            error={fieldErrors.email}
-          />
+            {import.meta.env.DEV && (
+              <button
+                type="button"
+                onClick={handleDevPreview}
+                className="auth-dev"
+              >
+                <Icon name="graph" size={15} />
+                Explore local preview
+              </button>
+            )}
+          </form>
 
-          <AuthPasswordField
-            label="Password"
-            autoComplete="current-password"
-            enterKeyHint="done"
-            placeholder="Enter your password"
-            value={password}
-            onChange={(event) => {
-              setPassword(event.target.value);
-              if (fieldErrors.password) {
-                setFieldErrors((current) => ({ ...current, password: undefined }));
-              }
-              if (error) clearError();
-            }}
-            error={fieldErrors.password}
-          />
-
-          <Button
-            type="submit"
-            variant="primary"
-            block
-            loading={authenticating}
-            className="mt-1 h-[44px] w-full rounded-[11px] text-[14px]"
-          >
-            {authenticating ? "Opening the archive…" : "Enter the archive"}
-          </Button>
-
-          {import.meta.env.DEV && (
-            <button
-              type="button"
-              onClick={handleDevPreview}
-              className="flex h-[40px] w-full items-center justify-center gap-2 rounded-[11px] border border-[#8C652D]/30 bg-[#8C652D]/10 text-[13px] font-medium text-[#6B4B1F] transition-colors hover:bg-[#8C652D]/15 active:scale-[0.985] dark:border-[#C8A97E]/30 dark:bg-[#C8A97E]/15 dark:text-[#F4EFE6] dark:hover:bg-[#C8A97E]/20"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-[#8C652D] dark:bg-[#C8A97E]" />
-              Explore local preview
-            </button>
-          )}
-        </form>
+          <p className="auth-footnote">
+            New to ContextOS?{" "}
+            <Link to={ROUTES.signup}>Create an account</Link>
+          </p>
+        </>
       </AuthFormPanel>
     </AuthLayout>
   );

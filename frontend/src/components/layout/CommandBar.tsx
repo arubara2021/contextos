@@ -94,7 +94,7 @@ export function CommandBar({
     }
   }, [suppressedOnCortex, controlled, open, selfOpen, requestClose]);
 
-  // Refresh documents whenever CommandBar opens (never eagerly on mount while closed)
+  // Refresh documents whenever the palette opens (never eagerly while closed)
   useEffect(() => {
     if (!visible) return;
     let cancelled = false;
@@ -111,7 +111,7 @@ export function CommandBar({
     };
   }, [visible]);
 
-  // Global keyboard shortcut: yield Cmd/Ctrl+K and / when on /cortex (owned by CortexSearch)
+  // Global keyboard shortcuts; /cortex owns its own search.
   useEffect(() => {
     if (suppressedOnCortex) return;
 
@@ -174,7 +174,7 @@ export function CommandBar({
     };
   }, [visible, debounced, highlight, clearHighlight, setRetrieving]);
 
-  // Instant focus on open (zero entrance animation delay for keyboard action)
+  // Instant focus on open (zero entrance delay for keyboard action)
   useEffect(() => {
     if (!visible) return;
     const raf = window.requestAnimationFrame(() => {
@@ -263,10 +263,8 @@ export function CommandBar({
   );
 
   const renderInput = (inputRef: RefObject<HTMLInputElement>) => (
-    <div className="flex items-center gap-3 rounded-xl border border-line-strong bg-soot/80 px-3.5 py-2.5 focus-within:border-ember/55 focus-within:bg-coal focus-within:ring-4 focus-within:ring-ember/10">
-      <span className="flex-none text-stone">
-        <Icon name="search" size={17} />
-      </span>
+    <div className="cbar-input">
+      <Icon name="search" size={17} />
 
       <input
         ref={inputRef}
@@ -278,14 +276,13 @@ export function CommandBar({
         enterKeyHint="search"
         autoCapitalize="none"
         autoCorrect="off"
-        className="w-full min-w-0 flex-1 border-none bg-transparent text-[16px] sm:text-[15px] text-bone outline-none placeholder:text-faint"
       />
 
       {query.length > 0 && (
         <button
           type="button"
           onClick={() => setQuery("")}
-          className="grid h-7 w-7 flex-none place-items-center rounded-lg text-stone hover:bg-bark hover:text-bone touch-manipulation"
+          className="cbar-clear"
           aria-label="Clear search"
         >
           <Icon name="close" size={13} />
@@ -293,21 +290,20 @@ export function CommandBar({
       )}
 
       {searching && (
-        <span className="font-mono flex-none text-[12px] font-medium  tracking-[0.01em] text-mineral">
-          scanning
+        <span className="cbar-scan-state">
+          <span className="cbar-scan-dot" aria-hidden="true" />
+          Searching
         </span>
       )}
 
-      <span className="hidden flex-none rounded-md border border-line bg-coal px-1.5 py-0.5 font-mono text-[12px] font-medium text-faint sm:inline-block">
-        ⌘K
-      </span>
+      <kbd className="shell-kbd">⌘K</kbd>
     </div>
   );
 
   const resultsBody = (
     <>
       {flatResults.length > 0 ? (
-        <div ref={listRef} className="max-h-[340px] overflow-y-auto overscroll-contain p-2">
+        <div ref={listRef} className="cbar-list">
           {flatResults.map((result, index) => {
             const active = index === activeIndex;
 
@@ -315,63 +311,51 @@ export function CommandBar({
               <button
                 type="button"
                 key={`${result.kind}:${result.id}`}
-                className={cn(
-                  "group flex min-h-[48px] w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left touch-manipulation",
-                  active
-                    ? "border-ember/25 bg-ember-faint"
-                    : "border-transparent hover:bg-soot"
-                )}
+                className={cn("cbar-result", active && "is-active")}
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => commit(result)}
               >
-                {result.kind === "document" ? (
-                  <span className="grid h-9 w-9 flex-none place-items-center rounded-lg border border-line bg-soot text-ember">
+                <span className="cbar-result-icon">
+                  {result.kind === "document" ? (
                     <Icon name="archive" size={16} />
-                  </span>
-                ) : (
-                  <span className="grid h-9 w-9 flex-none place-items-center rounded-lg border border-line bg-soot">
+                  ) : (
                     <span
-                      className="h-2.5 w-2.5 rounded-full"
+                      className="cbar-concept-dot"
                       style={{ background: typeColor(result.conceptType) }}
                     />
-                  </span>
-                )}
+                  )}
+                </span>
 
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13.5px] font-medium text-bone">
-                    {result.title}
-                  </span>
-                  <span className="mt-0.5 block font-mono text-[12px]  tracking-[0.01em] text-stone tabular-nums">
-                    {result.subtitle}
-                  </span>
+                <span className="cbar-result-copy">
+                  <span className="cbar-result-title">{result.title}</span>
+                  <span className="cbar-result-sub">{result.subtitle}</span>
                 </span>
 
                 <Icon
                   name="send"
                   size={14}
-                  className={cn(
-                    active ? "text-ember opacity-100" : "text-stone opacity-0"
-                  )}
+                  className="cbar-result-arrow"
                 />
               </button>
             );
           })}
         </div>
       ) : searching ? (
-        <div className="flex items-center justify-center gap-3 px-5 py-8">
-          <span className="h-2 w-2 rounded-full bg-mineral" />
-          <span className="font-mono text-[12px]  tracking-[0.01em] text-mineral">
-            scanning graph
-          </span>
+        <div className="cbar-scanning">
+          <span className="cbar-scan-dot" aria-hidden="true" />
+          <span>Searching memories and documents…</span>
         </div>
       ) : (
-        <div className="px-6 py-10 text-center">
-          <p className="font-display text-base font-semibold text-bone">
-            {query.trim() ? "No matches" : "Search your memory graph"}
+        <div className="cbar-empty">
+          <span className="cbar-empty-mark" aria-hidden="true">
+            <Icon name={query.trim() ? "search" : "spark"} size={21} />
+          </span>
+          <p className="cbar-empty-title">
+            {query.trim() ? "Nothing matches yet" : "Search the archive"}
           </p>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-stone">
+          <p className="cbar-empty-copy">
             {query.trim()
-              ? "No document or memory matches this query yet."
+              ? "No document or memory matches this query. Try a broader phrase or a concept name."
               : "Find documents and concepts, then jump straight to them in Cortex."}
           </p>
         </div>
@@ -383,89 +367,91 @@ export function CommandBar({
 
   if (isMobile) {
     return (
-      <div data-dock-blocked="true" className="fixed inset-0 z-command md:hidden">
+      <div data-dock-blocked="true" className="cbar cbar--mobile">
         <div
-          className="absolute inset-0 backdrop-blur-[3px]"
-          style={{ background: "var(--scrim-bg)" }}
+          className="cbar-scrim"
           onClick={requestClose}
           aria-hidden="true"
         />
 
         <aside
-          className="fixed inset-x-0 z-command flex max-h-[82dvh] flex-col gap-3 rounded-t-[24px] border-t border-line-strong bg-coal px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-2.5 shadow-lift"
+          className="cbar-sheet"
           style={{ bottom: "var(--kb, 0px)" }}
           role="dialog"
           aria-modal="true"
           aria-label="Search dialog"
         >
-          <span className="mx-auto h-1 w-10 flex-none rounded-full bg-line-strong" />
+          <span className="cbar-handle" aria-hidden="true" />
 
-          <div className="flex items-center justify-between gap-3">
-            <span className="font-mono text-[12px] font-medium  tracking-[0.01em] text-stone">
-              Memory search
-            </span>
-
+          <div className="cbar-sheet-head">
+            <span className="cbar-sheet-title">Search the archive</span>
             <button
               type="button"
-              className="grid h-11 w-11 place-items-center rounded-xl text-stone hover:bg-soot hover:text-bone touch-manipulation"
+              className="cbar-close"
               onClick={requestClose}
               aria-label="Close search"
             >
-              <Icon name="close" size={16} />
+              <Icon name="close" size={18} />
             </button>
           </div>
 
-          {renderInput(mobileInputRef)}
+          <div className="cbar-input-wrap">{renderInput(mobileInputRef)}</div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {resultsBody}
-          </div>
+          <div className="cbar-results">{resultsBody}</div>
         </aside>
       </div>
     );
   }
 
   return (
-    <div
-      data-dock-blocked="true"
-      className="fixed inset-0 z-command hidden items-start justify-center pt-[14vh] md:flex"
-    >
-      <div
-        className="absolute inset-0 backdrop-blur-[2px]"
-        style={{ background: "var(--scrim-bg)" }}
-        onClick={requestClose}
-        aria-hidden="true"
-      />
+    <div data-dock-blocked="true" className="cbar cbar--desktop">
+      <div className="cbar-scrim" onClick={requestClose} aria-hidden="true" />
+
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Memory search"
-        className="relative w-[min(620px,calc(100vw-48px))] overflow-hidden rounded-2xl border border-line-strong bg-coal/95 shadow-lift backdrop-blur-2xl"
+        className="cbar-dialog"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
-          <span className="font-mono text-[12px] font-medium  tracking-[0.01em] text-stone">
-            Memory search
-          </span>
+        <div className="cbar-head">
+          <span className="cbar-kicker">Search the archive</span>
 
           {searching ? (
-            <span className="flex items-center gap-2 font-mono text-[12px]  tracking-[0.01em] text-mineral">
-              <span className="h-1.5 w-1.5 rounded-full bg-mineral" />
-              scanning
+            <span className="cbar-scan-state">
+              <span className="cbar-scan-dot" aria-hidden="true" />
+              Searching
             </span>
           ) : (
             <button
               type="button"
-              className="rounded-md border border-line bg-soot px-2 py-0.5 font-mono text-[12px] font-medium  text-stone hover:text-bone"
+              className="cbar-esc"
               onClick={requestClose}
+              aria-label="Close search"
             >
               esc
             </button>
           )}
         </div>
 
-        <div className="p-2.5">{renderInput(desktopInputRef)}</div>
+        <div className="cbar-input-wrap">{renderInput(desktopInputRef)}</div>
 
-        {resultsBody}
+        <div className="cbar-results">{resultsBody}</div>
+
+        <footer className="cbar-foot">
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd>
+            to move
+          </span>
+          <span>
+            <kbd>↵</kbd>
+            to open
+          </span>
+          <span>
+            <kbd>esc</kbd>
+            to close
+          </span>
+        </footer>
       </div>
     </div>
   );

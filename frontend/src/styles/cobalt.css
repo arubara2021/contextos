@@ -1,41 +1,11 @@
 /* ==========================================================================
-   ContextOS — Cobalt & Porcelain final pass
-   Loaded last: focus polish, readable floors, route fallback and shared
-   option-bar indicator details.
+   ContextOS — Shared finishing layer
+   Focus polish, legible floors, shared option bars and logo motion.
    ========================================================================== */
 
-/* ---------- Route loading fallback (lazy chunks) ---------- */
-
-.route-fallback {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: grid;
-  place-items: center;
-  background: var(--void);
-}
-
-.route-fallback-ring {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid rgb(var(--line-rgb) / 0.16);
-  border-top-color: rgb(var(--accent-primary-rgb) / 0.9);
-  border-right-color: rgb(var(--signal-rgb) / 0.85);
-  animation: route-spin 0.7s linear infinite;
-}
-
-@keyframes route-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* ---------- Focus: crisp cobalt, never doubled ---------- */
-
 :where(a, button, summary, [role="button"], [tabindex]):focus-visible {
-  outline: 2px solid rgb(var(--accent-primary-rgb) / 0.72);
-  outline-offset: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
 }
 
 /* Composer owns its focus ring on the wrapping field, not the textarea */
@@ -45,17 +15,13 @@
   box-shadow: none;
 }
 
-/* ---------- Segmented option bars ---------- */
-
 [role="tablist"] [role="tab"],
 [role="radiogroup"] [role="radio"] {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
 
-/* ---------- Typographic guardrails ---------- */
-
-/* Keep tiny helper text legible even if a legacy arbitrary size slips in */
+/* Legible micro-type floor */
 [class~="text-[8px]"],
 [class~="text-[8.5px]"],
 [class~="text-[9px]"],
@@ -72,49 +38,40 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Display headings tuned for Space Grotesk */
-.font-display {
-  font-feature-settings: "ss01", "ss02";
-}
-
-/* ---------- Links & selection refinements ---------- */
-
 .link-quiet {
-  color: var(--stone);
-  transition: color 140ms var(--ease-out);
+  color: var(--text-secondary);
+  transition: color 180ms var(--ease-out);
 }
 
 .link-quiet:hover {
-  color: var(--bone);
+  color: var(--text-primary);
 }
 
-/* ---------- Animated logo mark ---------- */
+/* ---- Animated logo mark ---- */
 
-.logo-mark .logo-ring {
+.logo-mark .logo-ring,
+.logo-mark .logo-orbit,
+.logo-mark .logo-node {
   transform-box: fill-box;
   transform-origin: center;
 }
 
 .logo-mark .logo-orbit {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: svg-spin 16s linear infinite;
+  animation: svg-spin 36s linear infinite;
 }
 
 .logo-mark .logo-node {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: svg-breathe 2.6s ease-in-out infinite;
+  animation: svg-breathe 3.6s ease-in-out infinite;
 }
 
-/* ---------- Reduced motion ---------- */
+/* ---- Native select / option theming ---- */
+
+select option {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .route-fallback-ring {
-    animation: none;
-    border-top-color: rgb(var(--accent-primary-rgb) / 0.9);
-  }
-
   .logo-mark .logo-orbit,
   .logo-mark .logo-node {
     animation: none;

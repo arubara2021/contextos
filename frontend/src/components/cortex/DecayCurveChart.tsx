@@ -10,6 +10,8 @@ interface DecayCurveChartProps {
   category: StrengthCategory;
 }
 
+const MONO_FONT = "var(--font-mono)";
+
 export function DecayCurveChart({
   points,
   strength,
@@ -20,7 +22,7 @@ export function DecayCurveChart({
 
   if (points.length < 2) {
     return (
-      <div className="grid h-[104px] w-full place-items-center rounded-xl border border-line bg-soot/60 font-mono text-[12px] text-faint">
+      <div className="cx-chart cx-chart--empty">
         No decay curve samples yet
       </div>
     );
@@ -41,9 +43,9 @@ export function DecayCurveChart({
   const stroke = categoryColor(category);
 
   return (
-    <div className="rounded-xl border border-line bg-soot/50 p-3">
+    <div className="cx-chart">
       <svg
-        className="h-[104px] w-full overflow-visible"
+        className="cx-chart-svg"
         viewBox="0 0 320 104"
         role="img"
         aria-label="Memory decay curve over 30 days"
@@ -60,7 +62,7 @@ export function DecayCurveChart({
           y1="86"
           x2="310"
           y2="86"
-          stroke="var(--line-strong)"
+          stroke="var(--border-strong)"
           strokeWidth="1"
           strokeDasharray="3 5"
         />
@@ -102,7 +104,7 @@ export function DecayCurveChart({
           cy={py(strength)}
           r="3.6"
           fill={stroke}
-          stroke="var(--surface-1)"
+          stroke="var(--bg-elevated)"
           strokeWidth="1.5"
         />
 
@@ -110,8 +112,8 @@ export function DecayCurveChart({
           x="10"
           y="100"
           fontSize="8"
-          fill="var(--faint)"
-          fontFamily='"JetBrains Mono", ui-monospace, monospace'
+          fill="var(--text-tertiary)"
+          fontFamily={MONO_FONT}
           letterSpacing="0.08em"
         >
           NOW
@@ -120,8 +122,8 @@ export function DecayCurveChart({
           x="310"
           y="100"
           fontSize="8"
-          fill="var(--faint)"
-          fontFamily='"JetBrains Mono", ui-monospace, monospace'
+          fill="var(--text-tertiary)"
+          fontFamily={MONO_FONT}
           letterSpacing="0.08em"
           textAnchor="end"
         >
@@ -133,7 +135,7 @@ export function DecayCurveChart({
           fontSize="8.5"
           fontWeight="600"
           fill={stroke}
-          fontFamily='"JetBrains Mono", ui-monospace, monospace'
+          fontFamily={MONO_FONT}
           textAnchor="end"
         >
           {Math.round(projected * 100)}%

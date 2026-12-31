@@ -258,12 +258,13 @@ export function MobileDock() {
         {NAV_ITEMS.map((item) => (
           <NavLink key={item.to} to={item.to} className="dock-link">
             {({ isActive }) => (
-              <span className={`dock-item relative min-h-[48px]${isActive ? " is-active" : ""}`}>
+              <span className={`dock-item${isActive ? " is-active" : ""}`}>
                 {isActive && (
                   <motion.span
                     layoutId="mobile-dock-active"
                     transition={reduced ? { duration: 0 } : SPRING_CRISP}
-                    className="pointer-events-none absolute inset-1 rounded-full bg-[#03122B] dark:bg-[#F4EFE6]"
+                    className="dock-active-pill"
+                    aria-hidden="true"
                   />
                 )}
                 <span className="dock-icon relative z-10">

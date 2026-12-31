@@ -5,6 +5,7 @@ import { motion, useReducedMotion, type PanInfo } from "framer-motion";
 import { Icon } from "../shared/Icon";
 import { CONCEPT_TYPES } from "../../constants";
 import { matchesQuery } from "../../utils/search";
+import { typeColor } from "../../utils/color";
 import { useIsMobile } from "../../hooks/useMediaQuery";
 import { SPRING_SHEET } from "../shared/MotionPrimitives";
 import type { MemorySummary } from "../../types";
@@ -140,7 +141,7 @@ export function CortexSearch({
     }
   };
 
-  // Zero entrance delay on open for keyboard-driven command search (emil-design-eng)
+  // Zero entrance delay on open for keyboard-driven command search
   if (!open) return null;
 
   let cursor = -1;
@@ -148,21 +149,21 @@ export function CortexSearch({
   const listContent = (
     <>
       {searching && (
-        <div className="flex items-center gap-2 px-3 py-2 font-mono text-[12px]  tracking-[0.01em] text-mineral">
-          <span className="h-1.5 w-1.5 rounded-full bg-mineral" />
+        <div className="cx-search-status" role="status">
+          <span className="cx-search-pulse" aria-hidden="true" />
           Scanning memory field…
         </div>
       )}
 
       {!term && !searching && (
-        <p className="px-3 py-2 text-[12.5px] text-stone">
+        <p className="cx-search-hint">
           Jump into a document, or type to search every memory.
         </p>
       )}
 
       {documentMatches.length > 0 && (
-        <div className="mt-1">
-          <p className="px-3 py-1.5 font-mono text-[12px] font-medium  tracking-[0.01em] text-faint">
+        <div className="cx-search-group">
+          <p className="cx-search-group-label">
             {term ? "Documents" : "Your documents"}
           </p>
           {documentMatches.map((doc) => {
@@ -174,23 +175,16 @@ export function CortexSearch({
                 key={doc.documentId}
                 type="button"
                 data-idx={idx}
-                className={cn(
-                  "flex min-h-[44px] w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors duration-100",
-                  isSelected
-                    ? "border-ember/30 bg-ember-faint"
-                    : "border-transparent hover:bg-soot"
-                )}
+                className={cn("cx-result", isSelected && "is-active")}
                 onMouseEnter={() => setActive(idx)}
                 onClick={() => onSelectDocument(doc.documentId)}
               >
-                <span className="grid h-8 w-8 flex-none place-items-center rounded-lg border border-ember/25 bg-ember-faint text-ember">
+                <span className="cx-result-icon">
                   <Icon name="archive" size={15} />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-bone">
-                  {doc.filename}
-                </span>
-                <span className="font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
-                  {doc.conceptCount ?? 0} mem
+                <span className="cx-result-title">{doc.filename}</span>
+                <span className="cx-result-meta">
+                  {doc.conceptCount ?? 0} memories
                 </span>
               </button>
             );
@@ -199,42 +193,34 @@ export function CortexSearch({
       )}
 
       {term && memoryMatches.length > 0 && (
-        <div className="mt-2">
-          <p className="px-3 py-1.5 font-mono text-[12px] font-medium  tracking-[0.01em] text-faint tabular-nums">
+        <div className="cx-search-group">
+          <p className="cx-search-group-label">
             Memories · {memories.length}
           </p>
           {memoryMatches.map((memory) => {
             cursor += 1;
             const idx = cursor;
             const isSelected = active === idx;
-            const color =
-              CONCEPT_TYPES[memory.conceptType]?.color ?? "#7A8699";
             return (
               <button
                 key={memory.bucketId}
                 type="button"
                 data-idx={idx}
-                className={cn(
-                  "flex min-h-[44px] w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors duration-100",
-                  isSelected
-                    ? "border-ember/30 bg-ember-faint"
-                    : "border-transparent hover:bg-soot"
-                )}
+                className={cn("cx-result", isSelected && "is-active")}
                 onMouseEnter={() => setActive(idx)}
                 onClick={() => onSelectMemory(memory.bucketId)}
               >
                 <span
-                  className="h-2.5 w-2.5 flex-none rounded-full"
-                  style={{ background: color }}
+                  className="cx-result-dot"
+                  style={{ background: typeColor(memory.conceptType) }}
+                  aria-hidden="true"
                 />
-                <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-bone">
-                  {memory.canonical}
-                </span>
-                <span className="hidden rounded-full border border-line bg-soot px-2 py-0.5 font-mono text-[12px]  tracking-[0.01em] text-stone sm:inline-block">
+                <span className="cx-result-title">{memory.canonical}</span>
+                <span className="cx-result-type">
                   {CONCEPT_TYPES[memory.conceptType]?.label ??
                     memory.conceptType}
                 </span>
-                <span className="font-mono text-[12px] font-medium text-ember tabular-nums">
+                <span className="cx-result-pct">
                   {Math.round(memory.strength * 100)}%
                 </span>
               </button>
@@ -247,13 +233,11 @@ export function CortexSearch({
         !searching &&
         memoryMatches.length === 0 &&
         documentMatches.length === 0 && (
-          <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-            <span className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-soot text-stone">
+          <div className="cx-search-empty">
+            <span className="cx-search-empty-icon">
               <Icon name="search" size={18} />
             </span>
-            <p className="text-[13.5px] text-stone">
-              No memories match &ldquo;{term}&rdquo; yet
-            </p>
+            <p>No memories match &ldquo;{term}&rdquo; yet</p>
           </div>
         )}
     </>
@@ -262,7 +246,7 @@ export function CortexSearch({
   return createPortal(
     <>
       <div
-        className="fixed inset-0 z-[67] backdrop-blur-[3px]"
+        className="cx-scrim cx-scrim--search"
         style={{ background: "var(--scrim-bg)" }}
         onClick={onClose}
         aria-hidden="true"
@@ -276,23 +260,23 @@ export function CortexSearch({
           data-dock-blocked="true"
           initial={reduced ? { opacity: 0 } : { y: "100%" }}
           animate={{ y: 0, opacity: 1 }}
-          transition={SPRING_SHEET}
+          transition={reduced ? { duration: 0.12 } : SPRING_SHEET}
           drag={reduced ? false : "y"}
           dragConstraints={{ top: 0 }}
           dragElastic={{ top: 0.08, bottom: 0.55 }}
           onDragEnd={handleDragEnd}
           style={{ bottom: "var(--kb, 0px)" }}
-          className="fixed inset-x-0 bottom-0 z-[68] flex max-h-[84vh] flex-col rounded-t-[24px] border-t border-line-strong bg-coal pb-[calc(16px+env(safe-area-inset-bottom))] pt-2 shadow-lift"
+          className="cx-sheet cx-sheet--search"
         >
-          <div className="flex flex-none cursor-grab justify-center py-1.5 active:cursor-grabbing">
-            <span className="h-1 w-10 rounded-full bg-line-strong" />
+          <div className="cx-grabber-wrap" aria-hidden="true">
+            <span className="cx-grabber" />
           </div>
 
-          <div className="flex flex-none items-center gap-2 border-b border-line px-3 pb-3 pt-1">
+          <div className="cx-search-mhead">
             <button
               type="button"
               onClick={onClose}
-              className="grid h-11 w-11 flex-none place-items-center rounded-xl text-stone active:scale-[0.96]"
+              className="cx-search-back"
               aria-label="Close search"
             >
               <Icon name="back" size={18} />
@@ -305,7 +289,7 @@ export function CortexSearch({
               placeholder="Search memories, documents…"
               aria-label="Search memories"
               enterKeyHint="search"
-              className="min-w-0 flex-1 border-none bg-transparent text-[16px] text-bone outline-none placeholder:text-faint"
+              className="cx-search-input"
             />
             {term && (
               <button
@@ -314,7 +298,7 @@ export function CortexSearch({
                   onQueryChange("");
                   inputRef.current?.focus();
                 }}
-                className="grid h-10 w-10 flex-none place-items-center rounded-xl text-stone active:scale-[0.95]"
+                className="cx-search-mclear"
                 aria-label="Clear search"
               >
                 <Icon name="close" size={15} />
@@ -322,83 +306,74 @@ export function CortexSearch({
             )}
           </div>
 
-          <div
-            ref={bodyRef}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
-          >
+          <div ref={bodyRef} className="cx-search-body">
             {listContent}
           </div>
         </motion.div>
       ) : (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Search your knowledge graph"
-          className="fixed left-1/2 top-[13vh] z-[68] flex max-h-[68vh] w-[min(620px,calc(100vw-48px))] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-line-strong bg-coal/98 shadow-lift backdrop-blur-2xl"
-        >
-          <div className="flex flex-none items-center gap-3 border-b border-line px-4 py-3.5">
-            <span className="text-ember">
-              <Icon name="search" size={18} />
-            </span>
-            <input
-              ref={inputRef}
-              value={query}
-              onChange={(event) => onQueryChange(event.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Search memories, documents, concepts…"
-              aria-label="Search memories"
-              enterKeyHint="search"
-              className="min-w-0 flex-1 border-none bg-transparent text-[15.5px] text-bone outline-none placeholder:text-faint"
-            />
-            {term ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onQueryChange("");
-                  inputRef.current?.focus();
-                }}
-                className="grid h-8 w-8 flex-none place-items-center rounded-lg text-stone hover:bg-soot hover:text-bone"
-                aria-label="Clear search"
-              >
-                <Icon name="close" size={14} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-md border border-line bg-soot px-2 py-0.5 font-mono text-[12px]  tracking-[0.08em] text-faint hover:text-bone"
-              >
-                esc
-              </button>
-            )}
-          </div>
-
+        <div className="cx-search-layer">
           <div
-            ref={bodyRef}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search your knowledge graph"
+            className="cx-search"
           >
-            {listContent}
-          </div>
+            <div className="cx-search-bar">
+              <span className="cx-search-icon">
+                <Icon name="search" size={18} />
+              </span>
+              <input
+                ref={inputRef}
+                value={query}
+                onChange={(event) => onQueryChange(event.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Search memories, documents, concepts…"
+                aria-label="Search memories"
+                enterKeyHint="search"
+                className="cx-search-input"
+              />
+              {term ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onQueryChange("");
+                    inputRef.current?.focus();
+                  }}
+                  className="cx-search-clear"
+                  aria-label="Clear search"
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="cx-search-esc"
+                  aria-label="Close search"
+                >
+                  esc
+                </button>
+              )}
+            </div>
 
-          <div className="flex flex-none items-center gap-5 border-t border-line bg-soot/60 px-4 py-2.5 font-mono text-[12px]  tracking-[0.01em] text-faint">
-            <span>
-              <kbd className="mr-1 rounded border border-line bg-coal px-1.5 py-0.5 text-stone">
-                ↑↓
-              </kbd>
-              navigate
-            </span>
-            <span>
-              <kbd className="mr-1 rounded border border-line bg-coal px-1.5 py-0.5 text-stone">
-                ↵
-              </kbd>
-              select
-            </span>
-            <span className="ml-auto">
-              <kbd className="mr-1 rounded border border-line bg-coal px-1.5 py-0.5 text-stone">
-                esc
-              </kbd>
-              close
-            </span>
+            <div ref={bodyRef} className="cx-search-body">
+              {listContent}
+            </div>
+
+            <div className="cx-search-foot">
+              <span>
+                <kbd>↑↓</kbd>
+                navigate
+              </span>
+              <span>
+                <kbd>↵</kbd>
+                select
+              </span>
+              <span>
+                <kbd>esc</kbd>
+                close
+              </span>
+            </div>
           </div>
         </div>
       )}

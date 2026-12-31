@@ -73,26 +73,26 @@ export const STRENGTH_CATEGORIES: Record<
   strong: {
     label: "Strong",
     min: 0.7,
-    color: "#1D4FFF",
-    glow: "rgba(29, 79, 255, 0.3)",
+    color: "#2f7d6b",
+    glow: "rgba(47, 125, 107, 0.28)",
   },
   fading: {
     label: "Fading",
     min: 0.4,
-    color: "#B56900",
-    glow: "rgba(181, 105, 0, 0.28)",
+    color: "#b07c34",
+    glow: "rgba(176, 124, 52, 0.26)",
   },
   critical: {
     label: "Critical",
     min: 0.1,
-    color: "#DC264A",
-    glow: "rgba(220, 38, 74, 0.3)",
+    color: "#c25a52",
+    glow: "rgba(194, 90, 82, 0.28)",
   },
   forgotten: {
     label: "Forgotten",
     min: 0,
-    color: "#7A8699",
-    glow: "rgba(122, 134, 153, 0.18)",
+    color: "#7c837c",
+    glow: "rgba(124, 131, 124, 0.2)",
   },
 };
 
@@ -114,13 +114,13 @@ export const CONCEPT_TYPES: Record<
   ConceptType,
   { label: string; color: string; priority: number }
 > = {
-  decision: { label: "Decision", color: "#1D4FFF", priority: 1 },
-  problem: { label: "Problem", color: "#DC264A", priority: 2 },
-  fact: { label: "Fact", color: "#0C8F62", priority: 3 },
-  code: { label: "Code", color: "#5E8C00", priority: 4 },
-  entity: { label: "Entity", color: "#B56900", priority: 5 },
-  event: { label: "Event", color: "#0E7C9E", priority: 6 },
-  preference: { label: "Preference", color: "#7C3AED", priority: 7 },
+  decision: { label: "Decision", color: "#2f7d6b", priority: 1 },
+  problem: { label: "Problem", color: "#b8574f", priority: 2 },
+  fact: { label: "Fact", color: "#5b8a70", priority: 3 },
+  code: { label: "Code", color: "#9a832f", priority: 4 },
+  entity: { label: "Entity", color: "#b17c3e", priority: 5 },
+  event: { label: "Event", color: "#4d7f99", priority: 6 },
+  preference: { label: "Preference", color: "#8a6a9a", priority: 7 },
 };
 
 export const CONCEPT_TYPE_ORDER: ConceptType[] = [
@@ -150,7 +150,7 @@ export const RELATIONSHIP_TYPES: Record<
     symbol: "\u2192",
     directed: true,
     dash: [],
-    color: "rgba(29, 79, 255, 0.5)",
+    color: "#2f7d6b80",
   },
   evolves_into: {
     label: "Evolves into",
@@ -158,7 +158,7 @@ export const RELATIONSHIP_TYPES: Record<
     symbol: "\u21A6",
     directed: true,
     dash: [8, 5],
-    color: "rgba(12, 143, 98, 0.5)",
+    color: "#5b8a7080",
   },
   replaces: {
     label: "Replaces",
@@ -166,7 +166,7 @@ export const RELATIONSHIP_TYPES: Record<
     symbol: "\u21C4",
     directed: true,
     dash: [3, 3],
-    color: "rgba(220, 38, 74, 0.48)",
+    color: "#b8574f80",
   },
   part_of: {
     label: "Part of",
@@ -174,7 +174,7 @@ export const RELATIONSHIP_TYPES: Record<
     symbol: "\u2282",
     directed: true,
     dash: [12, 4, 2, 4],
-    color: "rgba(181, 105, 0, 0.48)",
+    color: "#b07c3480",
   },
   requires: {
     label: "Requires",
@@ -182,7 +182,7 @@ export const RELATIONSHIP_TYPES: Record<
     symbol: "\u21E2",
     directed: true,
     dash: [2, 3],
-    color: "rgba(124, 58, 237, 0.46)",
+    color: "#8a6a9a80",
   },
   related_to: {
     label: "Related to",
@@ -190,7 +190,7 @@ export const RELATIONSHIP_TYPES: Record<
     symbol: "\u2194",
     directed: false,
     dash: [2, 5],
-    color: "rgba(10, 18, 34, 0.34)",
+    color: "#7c837c80",
   },
 };
 

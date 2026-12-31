@@ -19,7 +19,6 @@ import type {
   Scene,
 } from "../../cortex/types";
 import { getThemePalette, rgba } from "../../styles/themePalette";
-import { ScanlineOverlay } from "./ScanlineOverlay";
 
 export interface CortexCanvasControls {
   fit: () => void;
@@ -746,10 +745,7 @@ export function CortexCanvas(props: CortexCanvasProps) {
   };
 
   return (
-    <div
-      ref={containerRef}
-      className="cortex-root absolute inset-0 overflow-hidden"
-    >
+    <div ref={containerRef} className="cx-canvas-wrap">
       <canvas
         ref={canvasRef}
         className="h-full w-full"
@@ -761,11 +757,7 @@ export function CortexCanvas(props: CortexCanvasProps) {
         onPointerLeave={handlePointerLeave}
         onDoubleClick={handleDoubleClick}
       />
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{ background: "var(--cortex-vignette)" }}
-      />
-      <ScanlineOverlay active={props.retrieving} />
+      <div className="cx-canvas-vignette" aria-hidden="true" />
     </div>
   );
 }

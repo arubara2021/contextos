@@ -106,52 +106,49 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     const code = (error?.name ?? "ERR").toUpperCase().slice(0, 8) || "ERR";
 
     return (
-      <div className="relative min-h-[100dvh] overflow-y-auto bg-void text-bone">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 opacity-70"
-          style={{ background: "var(--ambient-bg)" }}
-        />
+      <div className="err-page">
+        <div className="err-atmosphere" aria-hidden="true" />
 
-        <header className="relative z-10 mx-auto flex max-w-[1180px] items-center justify-between px-5 py-5 sm:px-9 sm:py-6">
+        <header className="err-top">
           <button
             type="button"
             onClick={this.goHome}
-            className="inline-flex min-h-[44px] items-center gap-2.5 transition-opacity hover:opacity-80"
+            className="err-brand"
             aria-label="ContextOS home"
           >
-            <Logo size={28} animated={false} />
-            <span className="font-display text-[18px] font-semibold tracking-[-0.02em] text-bone">
-              Context<span className="text-ember">OS</span>
+            <Logo size={30} animated={false} />
+            <span className="err-brand-word">
+              Context<span>OS</span>
             </span>
           </button>
-          <div className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-coal/90 px-3 py-1.5 shadow-soft">
-            <span className="h-2 w-2 rounded-full bg-flare" />
-            <span className="font-mono text-[12px]  tracking-[0.01em] text-stone tabular-nums">
-              {code} · +{elapsed}s
-            </span>
-          </div>
+          <span className="err-code" role="status">
+            <span className="err-code-dot" aria-hidden="true" />
+            {code} · +{elapsed}s
+          </span>
         </header>
 
-        <main className="relative z-10 mx-auto grid w-full max-w-[1180px] items-center gap-10 px-5 pb-20 pt-6 sm:px-9 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:pt-12">
-          <section>
-            <p className="mb-3 font-mono text-[12px] font-medium  tracking-[0.01em] text-flare">
-              Interface Recovery
-            </p>
-            <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] font-semibold leading-[1.04] tracking-[-0.03em] text-bone">
-              Something interrupted the view.
+        <main className="err-main">
+          <section className="err-copy">
+            <p className="err-kicker">Interface recovery</p>
+            <h1 className="err-title">
+              The lamp flickered. <em>The archive held.</em>
             </h1>
-            <p className="mt-5 max-w-[46ch] text-[15.5px] leading-relaxed text-stone">
-              A component threw an unexpected render error. Your stored documents and memories remain
-              intact. Retry this view or return to the home screen with a fresh session state.
+            <p className="err-lede">
+              A component threw an unexpected render error. Your stored
+              documents and memories remain intact. Retry this view, or return
+              to the home screen with a fresh session state.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="err-actions">
               <Button variant="primary" onClick={this.goHome}>
                 Return home
                 <Icon name="chevron" size={15} className="-rotate-90" />
               </Button>
-              <Button variant="ghost" onClick={this.retry} icon={<Icon name="refresh" size={14} />}>
+              <Button
+                variant="ghost"
+                onClick={this.retry}
+                icon={<Icon name="refresh" size={14} />}
+              >
                 Retry this page
               </Button>
             </div>
@@ -159,38 +156,34 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={this.wipeOnly}
-              className="mt-5 inline-flex min-h-[44px] items-center gap-2 font-mono text-[12px]  tracking-[0.01em] text-faint transition-colors hover:text-ember"
+              className="err-wipe"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-faint" />
+              <span className="err-wipe-dot" aria-hidden="true" />
               Clear local cache &amp; reload
             </button>
           </section>
 
-          <section className="relative overflow-hidden rounded-2xl border border-line-strong bg-coal/95 shadow-lift backdrop-blur-md">
-            <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <span className="h-2 w-2 rounded-full bg-flare" />
-                <span className="font-mono text-[12px] font-medium  tracking-[0.01em] text-stone">
-                  Diagnostic report
-                </span>
-              </div>
+          <section className="err-slip" aria-label="Diagnostic report">
+            <div className="err-slip-head">
+              <span className="err-slip-label">
+                <i aria-hidden="true" />
+                Diagnostic report
+              </span>
               <button
                 type="button"
                 onClick={this.copyReport}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-line-strong bg-soot/80 px-3 py-1 font-mono text-[12px]  tracking-[0.01em] text-stone transition-colors hover:text-bone"
+                className="err-copy-btn"
               >
                 <Icon name={copied ? "check" : "copy"} size={12} />
                 {copied ? "Copied" : "Copy"}
               </button>
             </div>
-            <div className="max-h-[44vh] overflow-y-auto overscroll-contain px-5 py-4">
-              <p className="text-[13.5px] font-medium leading-relaxed text-bone">
+            <div className="err-slip-body">
+              <p className="err-msg">
                 {error?.message ?? "An unknown error was caught by the boundary."}
               </p>
               {stack && (
-                <pre className="mt-4 whitespace-pre-wrap break-words rounded-xl border border-line bg-soot/70 p-3.5 font-mono text-[12px] leading-relaxed text-stone">
-                  {stack.trim()}
-                </pre>
+                <pre className="err-stack">{stack.trim()}</pre>
               )}
             </div>
           </section>

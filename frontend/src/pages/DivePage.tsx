@@ -165,9 +165,11 @@ export function DivePage() {
           pendingTitleRef.current = title;
         }
       }
-      void send(text, modelId);
+      void send(text, modelId).then((response) => {
+        if (response) void refetch();
+      });
     },
-    [send, modelId, sessionId, sessions, messages.length, rename]
+    [send, modelId, sessionId, sessions, messages.length, rename, refetch]
   );
 
   const handleInspect = useCallback(
@@ -202,7 +204,6 @@ export function DivePage() {
 
   return (
     <div className="dive">
-      <div className="dive-aura" aria-hidden="true" />
       <DiveRoom />
 
       <div className="dive-shell">
@@ -222,10 +223,10 @@ export function DivePage() {
           {import.meta.env.DEV && devPreview && (
             <div
               aria-label="Development preview indicator"
-              className="relative z-10 flex flex-none items-center justify-between gap-2 border-b border-[#03122B]/10 bg-[#F2ECE1] px-3 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] dark:border-[#E2D1BD]/10 dark:bg-[#051329] lg:hidden"
+              className="dive-preview-banner"
             >
-              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#344156] dark:text-[#C8BFAE]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#8C652D] dark:bg-[#C8A97E]" />
+              <span className="dive-preview-tag">
+                <span className="dive-preview-dot" aria-hidden="true" />
                 Preview mode
               </span>
               <button
@@ -234,7 +235,7 @@ export function DivePage() {
                   navigate(`${ROUTES.login}?preview=0`, { replace: true });
                   exitDevPreview();
                 }}
-                className="rounded-full border border-[#03122B]/15 bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#03122B] dark:border-[#E2D1BD]/20 dark:bg-[#0A1D3A] dark:text-[#F4EFE6]"
+                className="dive-preview-exit"
               >
                 Exit
               </button>
@@ -253,6 +254,7 @@ export function DivePage() {
             offline={Boolean(settingsError)}
             loading={settingsLoading}
             onSelectModel={setModelId}
+            contextCount={trace.length}
           />
 
           <DiveStream
@@ -268,6 +270,7 @@ export function DivePage() {
             {isEmpty && (
               <DiveEmptyState
                 userName={name}
+                memoryCount={memoryCount}
                 archiveIsEmpty={archiveIsEmpty}
                 archiveDistilling={archiveDistilling}
                 documentCount={documentCount}

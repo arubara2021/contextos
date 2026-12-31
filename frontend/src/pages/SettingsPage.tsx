@@ -2,7 +2,11 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { Icon, type IconName } from "../components/shared/Icon";
-import { SPRING_CRISP } from "../components/shared/MotionPrimitives";
+import { LampGlyph } from "../components/shared/LampGlyph";
+import {
+  EASE_CINEMATIC,
+  SPRING_CRISP,
+} from "../components/shared/MotionPrimitives";
 import { AppearanceSettings } from "../components/settings/AppearanceSettings";
 import { ProfileSettings } from "../components/settings/ProfileSettings";
 import { ApiSettings } from "../components/settings/ApiSettings";
@@ -49,6 +53,8 @@ export function SettingsPage() {
   const reduced = useReducedMotion();
   const pageRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const mobileTrackRef = useRef<HTMLDivElement>(null);
+  const mobilePillRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [active, setActive] = useState<string>(SECTIONS[0].id);
   const [devPreview, setDevPreview] = useState(() =>
     import.meta.env.DEV ? isDevPreviewActive() : false
@@ -73,7 +79,11 @@ export function SettingsPage() {
           }
         }
       },
-      { root, rootMargin: "-25% 0px -60% 0px", threshold: 0 }
+      {
+        root: null,
+        rootMargin: "-25% 0px -60% 0px",
+        threshold: 0,
+      }
     );
     for (const el of Object.values(sectionRefs.current)) {
       if (el) observer.observe(el);
@@ -81,24 +91,40 @@ export function SettingsPage() {
     return () => observer.disconnect();
   }, []);
 
+  // Keep the active mobile pill centered as the scrollspy advances.
+  useEffect(() => {
+    const track = mobileTrackRef.current;
+    const pill = mobilePillRefs.current[active];
+    if (!track || !pill) return;
+    if (track.scrollWidth <= track.clientWidth + 2) return;
+    if (track.offsetParent === null) return;
+    const left =
+      pill.offsetLeft - (track.clientWidth - pill.offsetWidth) / 2;
+    const max = track.scrollWidth - track.clientWidth;
+    track.scrollTo({
+      left: Math.max(0, Math.min(max, left)),
+      behavior: reduced ? "auto" : "smooth",
+    });
+  }, [active, reduced]);
+
   const goTo = (id: string) => {
-    sectionRefs.current[id]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    sectionRefs.current[id]?.scrollIntoView({
+      behavior: reduced ? "auto" : "smooth",
+      block: "start",
+    });
     setActive(id);
   };
 
   return (
-    <div
-      ref={pageRef}
-      className="h-full w-full overflow-x-hidden overflow-y-auto overscroll-contain bg-[#ECE4D6] text-[#03122B] pb-[calc(92px+env(safe-area-inset-bottom))] dark:bg-[#020D24] dark:text-[#F4EFE6] lg:pt-[calc(var(--hud-height)+20px)] lg:pb-16"
-    >
+    <div className="set-page" ref={pageRef}>
       {/* Slim non-overlapping mobile dev-preview bar */}
       {import.meta.env.DEV && devPreview && (
         <div
           aria-label="Development preview indicator"
-          className="flex items-center justify-between gap-2 border-b border-[#03122B]/10 bg-[#F2ECE1] px-4 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] dark:border-[#E2D1BD]/10 dark:bg-[#051329] lg:hidden"
+          className="set-preview-bar"
         >
-          <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#344156] dark:text-[#C8BFAE]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#8C652D] dark:bg-[#C8A97E]" />
+          <span className="set-preview-label">
+            <span className="set-preview-dot" aria-hidden="true" />
             Preview mode
           </span>
           <button
@@ -107,121 +133,141 @@ export function SettingsPage() {
               navigate(`${ROUTES.login}?preview=0`, { replace: true });
               exitDevPreview();
             }}
-            className="rounded-full border border-[#03122B]/15 bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#03122B] dark:border-[#E2D1BD]/20 dark:bg-[#0A1D3A] dark:text-[#F4EFE6]"
+            className="set-preview-exit"
           >
             Exit
           </button>
         </div>
       )}
 
-      <div
-        className={cn(
-          "mx-auto w-full max-w-[1160px] px-4 sm:px-7 lg:px-10",
-          !(import.meta.env.DEV && devPreview) &&
-            "pt-[max(1.25rem,env(safe-area-inset-top))] lg:pt-0",
-          import.meta.env.DEV && devPreview && "pt-5 lg:pt-0"
-        )}
-      >
-        <header className="mb-4 lg:mb-7">
-          <h1 className="font-display text-[clamp(1.75rem,3.4vw,2.6rem)] font-semibold leading-[1.08] tracking-[-0.03em] text-[#03122B] text-balance dark:text-[#F4EFE6]">
-            Tune the workspace.
-          </h1>
-          <p className="mt-2 max-w-[56ch] text-[14px] leading-relaxed text-[#344156] dark:text-[#C8BFAE] sm:text-[14.5px]">
-            Adjust appearance, identity, decay thresholds, relevance scoring,
-            and vault exports.
-          </p>
+      <div className="set-shell">
+        <header className="set-masthead">
+          <motion.div
+            className="set-masthead-copy"
+            initial={reduced ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.66, ease: EASE_CINEMATIC }}
+          >
+            <p className="set-kicker">The Keeper&apos;s Desk</p>
+            <h1 className="set-title">
+              Tune the <em>reading room.</em>
+            </h1>
+            <p className="set-lede">
+              Adjust appearance, identity, decay thresholds, relevance scoring,
+              and vault exports.
+            </p>
+          </motion.div>
+          <motion.div
+            className="set-emblem"
+            aria-hidden="true"
+            initial={reduced ? false : { opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.7, delay: 0.08, ease: EASE_CINEMATIC }}
+          >
+            <LampGlyph size={70} />
+          </motion.div>
         </header>
-      </div>
 
-      {/* Mobile Sticky Horizontal Pill Switcher (opaque, no blur lag) */}
-      <div className="sticky top-0 z-20 mb-5 border-b border-[#03122B]/10 bg-[#ECE4D6] px-4 py-2.5 dark:border-[#E2D1BD]/10 dark:bg-[#020D24] lg:hidden">
-        <nav
-          aria-label="Settings sections"
-          className="no-scrollbar flex gap-2 overflow-x-auto"
-        >
-          {SECTIONS.map((section) => {
-            const isActive = active === section.id;
-            return (
-              <button
-                key={section.id}
-                type="button"
-                onClick={() => goTo(section.id)}
-                className={cn(
-                  "inline-flex min-h-[38px] flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[12.5px] font-medium transition-colors active:scale-[0.97]",
-                  isActive
-                    ? "border-[#03122B] bg-[#03122B] text-[#FAF6EF] dark:border-[#F4EFE6] dark:bg-[#F4EFE6] dark:text-[#020D24]"
-                    : "border-[#03122B]/15 bg-white text-[#344156] dark:border-[#E2D1BD]/15 dark:bg-[#0A1D3A] dark:text-[#C8BFAE]"
-                )}
-              >
-                <Icon name={section.icon} size={14} />
-                <span>{section.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-      </div>
+        {/* Mobile Sticky Horizontal Pill Switcher */}
+        <div className="set-mobile-nav">
+          <nav aria-label="Settings sections">
+            <div className="set-mobile-track" ref={mobileTrackRef}>
+              {SECTIONS.map((section) => {
+                const isActive = active === section.id;
+                return (
+                  <button
+                    key={section.id}
+                    type="button"
+                    ref={(el) => {
+                      mobilePillRefs.current[section.id] = el;
+                    }}
+                    aria-current={isActive ? "true" : undefined}
+                    onClick={() => goTo(section.id)}
+                    className={cn(
+                      "set-mobile-pill",
+                      isActive && "is-active"
+                    )}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="settings-mobile-pill"
+                        aria-hidden="true"
+                        transition={
+                          reduced ? { duration: 0 } : SPRING_CRISP
+                        }
+                        className="set-mobile-pill-bg"
+                      />
+                    )}
+                    <Icon name={section.icon} size={14} />
+                    <span>{section.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        </div>
 
-      <div className="mx-auto w-full max-w-[1160px] px-4 sm:px-7 lg:px-10">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[216px_minmax(0,1fr)] lg:items-start lg:gap-8">
-          {/* Desktop Sticky 216px Left Module Rail */}
-          <aside className="hidden min-w-0 lg:block">
-            <div className="sticky top-[calc(var(--hud-height)+16px)] space-y-4">
-              <div className="px-1">
-                <p className="text-[12.5px] font-semibold text-[#03122B] dark:text-[#F4EFE6]">
-                  Sections
-                </p>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-[#525B6C] dark:text-[#9E9487]">
+        <div className="set-layout">
+          {/* Desktop Sticky Index Rail */}
+          <aside className="set-rail">
+            <div className="set-rail-inner">
+              <div>
+                <p className="set-rail-title">Contents</p>
+                <p className="set-rail-note">
                   Jump to a panel as you scroll.
                 </p>
               </div>
 
-              <nav
-                aria-label="Settings modules"
-                className="flex flex-col gap-1 rounded-[14px] border border-[#03122B]/15 bg-white p-1.5 shadow-[0_1px_2px_rgba(3,18,43,0.04),0_8px_20px_-14px_rgba(3,18,43,0.2)] dark:border-[#E2D1BD]/15 dark:bg-[#0A1D3A]"
-              >
-                {SECTIONS.map((section) => {
+              <nav aria-label="Settings modules" className="set-index">
+                {SECTIONS.map((section, index) => {
                   const isActive = active === section.id;
                   return (
                     <button
                       key={section.id}
                       type="button"
+                      aria-current={isActive ? "true" : undefined}
                       onClick={() => goTo(section.id)}
                       className={cn(
-                        "relative flex h-[38px] w-full items-center gap-2.5 rounded-[10px] px-3 text-left transition-colors duration-150",
-                        isActive
-                          ? "font-semibold text-[#FAF6EF] dark:text-[#020D24]"
-                          : "text-[#344156] hover:bg-[#F7F2EA] hover:text-[#03122B] dark:text-[#C8BFAE] dark:hover:bg-[#0F2547] dark:hover:text-[#F4EFE6]"
+                        "set-index-btn",
+                        isActive && "is-active"
                       )}
                     >
                       {isActive && (
                         <motion.span
                           layoutId="settings-active-pill"
-                          transition={reduced ? { duration: 0 } : SPRING_CRISP}
-                          className="absolute inset-0 rounded-[10px] bg-[#03122B] dark:bg-[#F4EFE6]"
+                          aria-hidden="true"
+                          transition={
+                            reduced ? { duration: 0 } : SPRING_CRISP
+                          }
+                          className="set-index-bg"
                         />
                       )}
+                      <span className="set-index-num">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
                       <Icon
                         name={section.icon}
                         size={15}
-                        className="relative z-10 flex-none"
+                        className="set-index-ic"
                       />
-                      <span className="relative z-10 flex-1 truncate text-[13px]">
+                      <span className="set-index-label">
                         {section.label}
                       </span>
+                      <span className="set-index-lamp" aria-hidden="true" />
                     </button>
                   );
                 })}
               </nav>
 
-              <p className="px-2 text-[12px] leading-relaxed text-[#525B6C] dark:text-[#9E9487]">
-                Appearance persists locally; runtime dials apply to your active
-                profile.
+              <p className="set-rail-foot">
+                Appearance stays on this device. Everything else travels with
+                your account.
               </p>
             </div>
           </aside>
 
-          {/* Right Column: 7 Modular Settings Cards */}
-          <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
+          {/* Right Column: seven editorial sheets */}
+          <div className="set-column">
             {SECTIONS.map((section) => (
               <section
                 key={section.id}
@@ -230,9 +276,18 @@ export function SettingsPage() {
                 ref={(el) => {
                   sectionRefs.current[section.id] = el;
                 }}
-                className="min-w-0 scroll-mt-20 lg:scroll-mt-[calc(var(--hud-height)+20px)]"
+                className="set-section"
               >
-                {PANELS[section.id]}
+                <motion.div
+                  initial={reduced ? false : { opacity: 0, y: 18 }}
+                  whileInView={
+                    reduced ? undefined : { opacity: 1, y: 0 }
+                  }
+                  viewport={{ once: true, margin: "-6% 0px -4% 0px" }}
+                  transition={{ duration: 0.62, ease: EASE_CINEMATIC }}
+                >
+                  {PANELS[section.id]}
+                </motion.div>
               </section>
             ))}
           </div>

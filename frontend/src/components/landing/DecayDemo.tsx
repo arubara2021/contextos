@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { cn } from "../../lib/utils";
+import { Icon } from "../shared/Icon";
 
 interface MemoryItem {
   label: string;
@@ -53,8 +54,9 @@ function strengthLabel(strength: number): string {
 }
 
 /**
- * Editorial retention ledger: ruled memory index beside an expansive monoline
- * exponential curve. Monochrome ink + warm brass, zero boxy spreadsheet chrome.
+ * Editorial retention ledger: ruled memory index beside an open exponential
+ * curve. Recall lifts the memory back to full strength; letting days pass
+ * cools it along its own rate.
  */
 export function DecayDemo() {
   const gradId = useId().replace(/[^a-zA-Z0-9]/g, "d");
@@ -68,7 +70,6 @@ export function DecayDemo() {
   const px = xAt(day);
   const py = yAt(mem.strength);
   const status = strengthLabel(mem.strength);
-  const arcLen = Math.PI * 66;
 
   const recall = () => {
     setRows((prev) =>
@@ -95,7 +96,6 @@ export function DecayDemo() {
 
   return (
     <div className="lp-ledger">
-      {/* Left ruled memory index */}
       <div className="lp-ledger-list" role="tablist" aria-label="Example memories">
         {rows.map((row, i) => {
           const rowPct = Math.round(row.strength * 100);
@@ -109,40 +109,37 @@ export function DecayDemo() {
               onClick={() => setActive(i)}
               className={cn("lp-ledger-row", isSelected && "is-active")}
             >
-              <div className="lp-ledger-row-top">
+              <span className="lp-ledger-row-top">
                 <span className="lp-ledger-row-title">{row.label}</span>
                 <span className="lp-ledger-row-pct">{rowPct}%</span>
-              </div>
-              <div className="lp-ledger-row-meta">
+              </span>
+              <span className="lp-ledger-row-meta">
                 <span>{row.kind}</span>
                 <span>{row.lastSeen}</span>
-              </div>
+              </span>
               <span className="lp-ledger-track" aria-hidden="true">
-                <span
-                  className="lp-ledger-fill"
-                  style={{ width: `${rowPct}%` }}
-                />
+                <span className="lp-ledger-fill" style={{ width: `${rowPct}%` }} />
               </span>
             </button>
           );
         })}
       </div>
 
-      {/* Right open retention field */}
       <div className="lp-ledger-stage" role="tabpanel">
         <div className="lp-ledger-head">
           <div className="lp-ledger-head-copy">
-            <p className="lp-ledger-eyebrow">{mem.kind} — 30-day retention</p>
             <h3 className="lp-ledger-title">{mem.label}</h3>
+            <p className="lp-ledger-meta">
+              {mem.kind} · 30-day retention · {mem.lastSeen}
+            </p>
           </div>
 
-          {/* Minimal hairline semicircle gauge */}
-          <div className="lp-ledger-gauge" aria-label={`Strength ${pct} percent, ${status}`}>
+          <div className="lp-ledger-gauge" role="img" aria-label={`Strength ${pct} percent, ${status}`}>
             <svg viewBox="0 0 80 46" className="lp-gauge-svg" aria-hidden="true">
               <path
                 d="M7 40 A33 33 0 0 1 73 40"
                 fill="none"
-                stroke="var(--lp-line-strong)"
+                stroke="var(--lp-hair)"
                 strokeWidth="3"
                 strokeLinecap="round"
               />
@@ -152,8 +149,9 @@ export function DecayDemo() {
                 stroke="var(--lp-brass)"
                 strokeWidth="3.2"
                 strokeLinecap="round"
-                strokeDasharray={arcLen}
-                strokeDashoffset={arcLen * (1 - mem.strength)}
+                pathLength={1}
+                strokeDasharray="1"
+                strokeDashoffset={1 - mem.strength}
                 className="lp-gauge-arc"
               />
             </svg>
@@ -172,7 +170,7 @@ export function DecayDemo() {
         >
           <defs>
             <linearGradient id={`area-${gradId}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--lp-brass)" stopOpacity="0.22" />
+              <stop offset="0%" stopColor="var(--lp-brass)" stopOpacity="0.2" />
               <stop offset="100%" stopColor="var(--lp-brass)" stopOpacity="0" />
             </linearGradient>
           </defs>
@@ -185,7 +183,7 @@ export function DecayDemo() {
                 y1={yAt(v)}
                 y2={yAt(v)}
                 stroke="var(--lp-ink)"
-                strokeOpacity={v === 0 ? 0.2 : 0.08}
+                strokeOpacity={v === 0 ? 0.22 : 0.08}
                 strokeDasharray={v === 0 ? undefined : "2 6"}
               />
               <text x={PL - 10} y={yAt(v) + 4} textAnchor="end" className="lp-axis-label">
@@ -200,14 +198,14 @@ export function DecayDemo() {
             </text>
           ))}
 
-          <g key={`${mem.label}-${mem.strength.toFixed(3)}`}>
+          <g key={`${mem.label}-${mem.rate}`}>
             <path d={curve.area} fill={`url(#area-${gradId})`} className="lp-curve-area" />
             <path
               d={curve.line}
               pathLength={1}
               fill="none"
               stroke="var(--lp-ink)"
-              strokeOpacity="0.88"
+              strokeOpacity="0.86"
               strokeWidth="2"
               strokeLinecap="round"
               className="lp-curve-line"
@@ -232,9 +230,17 @@ export function DecayDemo() {
             stroke="var(--lp-brass)"
             strokeOpacity="0.65"
             strokeWidth="1.2"
-            className="lp-topo-ripple"
+            className="lp-point-ring"
           />
-          <circle cx={px} cy={py} r="4.8" fill="var(--lp-brass)" stroke="var(--lp-surface-canvas)" strokeWidth="1.8" />
+          <circle
+            cx={px}
+            cy={py}
+            r="4.8"
+            fill="var(--lp-brass)"
+            stroke="var(--lp-paper)"
+            strokeWidth="1.8"
+            className="lp-point-dot"
+          />
         </svg>
 
         <div className="lp-ledger-foot">
@@ -253,6 +259,7 @@ export function DecayDemo() {
               className="btn-orbit btn-orbit--primary btn-orbit--sm"
               onClick={recall}
             >
+              <Icon name="refresh" size={14} />
               Recall memory
             </button>
             <button

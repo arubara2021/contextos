@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import {
   AnimatePresence,
@@ -24,8 +24,9 @@ import {
   CONCEPT_TYPE_ORDER,
   RELATIONSHIP_TYPES,
 } from "../../constants";
-import type { ConceptType, StrengthCategory } from "../../types";
+import type { ConceptType } from "../../types";
 import { formatDay } from "../../utils/date";
+import { categoryColor, typeColor } from "../../utils/color";
 import { cn } from "../../lib/utils";
 
 interface MemoryInspectorProps {
@@ -33,30 +34,6 @@ interface MemoryInspectorProps {
   onClose: () => void;
   onReignited: (bucketId: string) => void;
 }
-
-const TYPE_CHIP_STYLES: Record<ConceptType, string> = {
-  fact: "border-mineral/35 bg-mineral-faint text-mineral",
-  decision: "border-ember/35 bg-ember-faint text-ember",
-  problem: "border-flare/35 bg-flare/10 text-flare",
-  code: "border-moss/35 bg-moss/10 text-moss",
-  entity: "border-warn/35 bg-warn/10 text-warn",
-  event: "border-mineral/35 bg-mineral-faint text-mineral",
-  preference: "border-flare/35 bg-flare/10 text-flare",
-};
-
-const CATEGORY_TEXT: Record<StrengthCategory, string> = {
-  strong: "text-ember",
-  fading: "text-warn",
-  critical: "text-flare",
-  forgotten: "text-faint",
-};
-
-const CATEGORY_BAR: Record<StrengthCategory, string> = {
-  strong: "bg-gradient-to-r from-ember-deep to-ember",
-  fading: "bg-warn",
-  critical: "bg-flare",
-  forgotten: "bg-faint",
-};
 
 export function MemoryInspector({
   bucketId,
@@ -158,35 +135,33 @@ export function MemoryInspector({
       : `accessed ${Math.round(shown.bucket.daysSinceAccess)}d ago`
     : "";
   const primaryDefinition = shown?.items[0]?.definition ?? null;
+  const chipColor = shown ? typeColor(shown.bucket.conceptType) : undefined;
+  const strengthColor = shown ? categoryColor(shown.bucket.category) : undefined;
 
   const bodyContent = (
     <>
       {isMobile && (
-        <div className="flex flex-none cursor-grab justify-center pb-1 pt-2.5 active:cursor-grabbing">
-          <span className="h-1 w-10 rounded-full bg-line-strong" aria-hidden="true" />
+        <div className="cx-grabber-wrap" aria-hidden="true">
+          <span className="cx-grabber" />
         </div>
       )}
 
-      <div className="flex flex-none items-center gap-2.5 border-b border-line px-5 py-4">
+      <div className="cx-dr-head">
         {shown ? (
           <span
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[12px] font-medium  tracking-[0.01em]",
-              TYPE_CHIP_STYLES[shown.bucket.conceptType]
-            )}
+            className="cx-dr-chip"
+            style={{ "--cx-chip-color": chipColor } as CSSProperties}
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+            <span className="cx-dr-chip-dot" aria-hidden="true" />
             {CONCEPT_TYPES[shown.bucket.conceptType]?.label ??
               shown.bucket.conceptType}
           </span>
         ) : (
-          <span className="font-mono text-[12px]  tracking-[0.01em] text-stone">
-            Memory inspector
-          </span>
+          <span className="cx-dr-meta">Memory inspector</span>
         )}
 
         {shown && (
-          <span className="font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
+          <span className="cx-dr-meta">
             imp {shown.bucket.importance}/10
           </span>
         )}
@@ -195,7 +170,7 @@ export function MemoryInspector({
           type="button"
           onClick={onClose}
           aria-label="Close memory panel"
-          className="ml-auto grid h-9 w-9 flex-none place-items-center rounded-xl text-stone transition-colors hover:bg-soot hover:text-bone active:scale-[0.95] touch-manipulation"
+          className="cx-dr-close"
         >
           <Icon name="close" size={16} />
         </button>
@@ -203,33 +178,25 @@ export function MemoryInspector({
 
       {shown ? (
         <>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+          <div className="cx-dr-body">
             {editing ? (
-              <div className="space-y-4 rounded-2xl border border-line-strong bg-soot/65 p-4">
-                <div>
-                  <label
-                    htmlFor="cortex-edit-canonical"
-                    className="mb-1.5 block font-mono text-[12px]  tracking-[0.01em] text-stone"
-                  >
+              <div className="cx-edit-form">
+                <div className="cx-field">
+                  <label htmlFor="cortex-edit-canonical" className="cx-field-label">
                     Canonical name
                   </label>
                   <input
                     id="cortex-edit-canonical"
                     value={editCanonical}
                     onChange={(event) => setEditCanonical(event.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-line-strong bg-coal px-3.5 text-[16px] sm:text-[14px] text-bone focus:border-ember focus:outline-none"
+                    className="cx-input"
                   />
                 </div>
 
-                <div>
-                  <div className="mb-1.5 flex items-baseline justify-between">
-                    <label
-                      htmlFor="cortex-edit-importance"
-                      className="font-mono text-[12px]  tracking-[0.01em] text-stone"
-                    >
-                      Importance
-                    </label>
-                    <span className="font-mono text-[12px] font-medium text-ember tabular-nums">
+                <div className="cx-field">
+                  <div className="cx-field-label">
+                    <label htmlFor="cortex-edit-importance">Importance</label>
+                    <span className="cx-field-value">
                       {editImportance}/10
                     </span>
                   </div>
@@ -243,15 +210,12 @@ export function MemoryInspector({
                     onChange={(event) =>
                       setEditImportance(Number(event.target.value))
                     }
-                    className="h-11 w-full cursor-pointer accent-ember"
+                    className="cx-range"
                   />
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="cortex-edit-type"
-                    className="mb-1.5 block font-mono text-[12px]  tracking-[0.01em] text-stone"
-                  >
+                <div className="cx-field">
+                  <label htmlFor="cortex-edit-type" className="cx-field-label">
                     Concept type
                   </label>
                   <select
@@ -260,7 +224,7 @@ export function MemoryInspector({
                     onChange={(event) =>
                       setEditType(event.target.value as ConceptType)
                     }
-                    className="min-h-[44px] w-full rounded-xl border border-line-strong bg-coal px-3.5 text-[16px] sm:text-[14px] text-bone focus:border-ember focus:outline-none"
+                    className="cx-input cx-select"
                   >
                     {CONCEPT_TYPE_ORDER.map((type) => (
                       <option key={type} value={type}>
@@ -270,7 +234,7 @@ export function MemoryInspector({
                   </select>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-1">
+                <div className="cx-edit-actions">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -290,65 +254,61 @@ export function MemoryInspector({
                 </div>
               </div>
             ) : (
-              <div className="mb-6">
-                <p className="font-mono text-[12px]  tracking-[0.01em] text-faint">
-                  Memory node
-                </p>
-                <h2 className="mt-1.5 font-display text-[clamp(22px,2.8vw,28px)] font-semibold leading-[1.12] tracking-[-0.02em] text-bone">
-                  {shown.bucket.canonical}
-                </h2>
+              <div className="cx-dr-title-block">
+                <p className="cx-dr-kicker">Memory node</p>
+                <h2 className="cx-dr-title">{shown.bucket.canonical}</h2>
                 {primaryDefinition && (
-                  <p className="mt-2.5 text-[14px] leading-relaxed text-stone">
-                    {primaryDefinition}
-                  </p>
+                  <p className="cx-dr-def">{primaryDefinition}</p>
                 )}
               </div>
             )}
 
-            <div className="space-y-6">
-              <section className="rounded-2xl border border-line bg-soot/50 p-4">
-                <div className="mb-2.5 flex items-baseline justify-between">
-                  <span className="font-mono text-[12px]  tracking-[0.01em] text-faint">
-                    Strength
-                  </span>
-                  <span className="font-mono text-[12px]  tracking-[0.01em] text-stone">
+            <div className="cx-dr-stack">
+              <section className="cx-card">
+                <div className="cx-strength-top">
+                  <span>Strength</span>
+                  <span
+                    className="cx-strength-category"
+                    style={{ color: strengthColor }}
+                  >
                     {shown.bucket.category}
                   </span>
                 </div>
 
-                <div className="mb-2.5 flex items-baseline justify-between">
+                <div className="cx-strength-row">
                   <span
-                    className={cn(
-                      "font-mono text-[28px] font-semibold leading-none tabular-nums",
-                      CATEGORY_TEXT[shown.bucket.category]
-                    )}
+                    className="cx-strength-value"
+                    style={{ color: strengthColor }}
                   >
                     {strengthPct}%
                   </span>
-                  <span className="font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
+                  <span className="cx-strength-access">
                     {shown.bucket.accessCount} accesses
                   </span>
                 </div>
 
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-bark">
+                <div
+                  className="cx-meter"
+                  role="meter"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={strengthPct}
+                  aria-label="Memory strength"
+                >
                   <div
-                    className={cn(
-                      "h-full rounded-full transition-[width] duration-500 ease-out-expo",
-                      CATEGORY_BAR[shown.bucket.category]
-                    )}
-                    style={{ width: `${strengthPct}%` }}
+                    className="cx-meter-fill"
+                    style={{
+                      width: `${strengthPct}%`,
+                      background: strengthColor,
+                    }}
                   />
                 </div>
 
-                <p className="mt-2.5 font-mono text-[12px]  tracking-[0.01em] text-faint">
-                  {accessLabel}
-                </p>
+                <p className="cx-strength-foot">{accessLabel}</p>
               </section>
 
               <section>
-                <p className="mb-2.5 font-mono text-[12px]  tracking-[0.01em] text-faint">
-                  Decay · 30 days
-                </p>
+                <p className="cx-dr-section-label">Decay · 30 days</p>
                 <DecayCurveChart
                   points={shown.decayCurve}
                   strength={shown.bucket.strength}
@@ -358,10 +318,11 @@ export function MemoryInspector({
 
               {shown.relationships.length > 0 && (
                 <section>
-                  <p className="mb-2.5 font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
-                    Connections · {shown.relationships.length}
+                  <p className="cx-dr-section-label">
+                    <span>Connections</span>
+                    <span>{shown.relationships.length}</span>
                   </p>
-                  <div className="flex flex-col gap-1.5">
+                  <div className="cx-row-list">
                     {shown.relationships.map((relationship) => {
                       const meta = RELATIONSHIP_TYPES[relationship.relationType];
                       const displayName =
@@ -378,20 +339,20 @@ export function MemoryInspector({
                                 relationship.connectedBucketId
                             )
                           }
-                          className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-line bg-soot/45 px-3 py-2 text-left transition-colors hover:border-line-strong hover:bg-soot active:scale-[0.99] touch-manipulation"
+                          className="cx-row"
                         >
                           <span
                             className={cn(
-                              "grid h-7 w-7 flex-none place-items-center rounded-lg border border-mineral/30 bg-mineral-faint font-mono text-[12px] text-mineral",
-                              relationship.direction === "incoming" && "-scale-x-100"
+                              "cx-row-symbol",
+                              relationship.direction === "incoming" &&
+                                "is-incoming"
                             )}
+                            aria-hidden="true"
                           >
                             {meta?.symbol ?? "?"}
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-bone">
-                            {displayName}
-                          </span>
-                          <span className="flex-none font-mono text-[12px]  tracking-[0.01em] text-faint">
+                          <span className="cx-row-title">{displayName}</span>
+                          <span className="cx-row-meta">
                             {relationship.direction === "incoming"
                               ? meta?.inverseLabel
                               : meta?.label}
@@ -405,30 +366,22 @@ export function MemoryInspector({
 
               {shown.items.length > 0 && (
                 <section>
-                  <p className="mb-2.5 font-mono text-[12px]  tracking-[0.01em] text-faint tabular-nums">
-                    Sources · {shown.items.length}
+                  <p className="cx-dr-section-label">
+                    <span>Sources</span>
+                    <span>{shown.items.length}</span>
                   </p>
-                  <div className="flex flex-col gap-2">
+                  <div className="cx-source-list">
                     {shown.items.map((item) => (
-                      <div
-                        key={item.itemId}
-                        className="rounded-xl border border-line bg-soot/45 p-3.5"
-                      >
-                        <p className="text-[13.5px] font-medium text-bone">
-                          {item.label}
-                        </p>
+                      <div key={item.itemId} className="cx-source-card">
+                        <p className="cx-source-title">{item.label}</p>
                         {item.definition && (
-                          <p className="mt-1 text-[12.5px] leading-relaxed text-stone">
-                            {item.definition}
-                          </p>
+                          <p className="cx-source-def">{item.definition}</p>
                         )}
-                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <div className="cx-source-meta">
                           {item.source && (
-                            <span className="rounded-md border border-line bg-coal px-2 py-0.5 font-mono text-[12px] text-stone">
-                              {item.source}
-                            </span>
+                            <span className="cx-source-tag">{item.source}</span>
                           )}
-                          <span className="font-mono text-[12px]  tracking-[0.01em] text-faint">
+                          <span className="cx-source-date">
                             {formatDay(item.timestamp)}
                           </span>
                         </div>
@@ -440,10 +393,10 @@ export function MemoryInspector({
             </div>
           </div>
 
-          <div className="flex flex-none items-center gap-2 border-t border-line bg-soot/45 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+          <div className="cx-dr-actions">
             <Button
               variant="primary"
-              className="flex-1"
+              className="cx-dr-reignite"
               onClick={() => void handleReignite()}
               disabled={!eligibleReminder || reigniting}
               loading={reigniting}
@@ -462,7 +415,7 @@ export function MemoryInspector({
               onClick={() => bridge.focus(shown.bucket.bucketId)}
               aria-label="Focus in graph"
               title="Focus in graph"
-              className="grid h-11 w-11 flex-none place-items-center rounded-xl border border-line-strong bg-coal text-stone transition-colors hover:border-ember/35 hover:text-bone active:scale-[0.96] touch-manipulation"
+              className="cx-icon-btn"
             >
               <Icon name="search" size={16} />
             </button>
@@ -472,23 +425,20 @@ export function MemoryInspector({
               onClick={() => setEditing((value) => !value)}
               aria-label="Edit memory"
               title="Edit memory"
-              className={cn(
-                "grid h-11 w-11 flex-none place-items-center rounded-xl border transition-colors active:scale-[0.96] touch-manipulation",
-                editing
-                  ? "border-ember/40 bg-ember-faint text-ember"
-                  : "border-line-strong bg-coal text-stone hover:border-ember/35 hover:text-bone"
-              )}
+              aria-pressed={editing}
+              className={cn("cx-icon-btn", editing && "is-active")}
             >
               <Icon name="edit" size={16} />
             </button>
           </div>
         </>
       ) : loading ? (
-        <div className="flex flex-1 flex-col gap-4 px-5 pt-6">
-          <div className="h-5 w-24 rounded-full bg-soot/80" />
-          <div className="h-8 w-3/4 rounded-lg bg-soot/80" />
-          <div className="h-4 w-full rounded bg-soot/70" />
-          <div className="h-28 w-full rounded-2xl bg-soot/70" />
+        <div className="cx-dr-skeleton" aria-hidden="true">
+          <div className="cx-sk-chip cx-sk-shimmer" />
+          <div className="cx-sk-title cx-sk-shimmer" />
+          <div className="cx-sk-line cx-sk-shimmer" />
+          <div className="cx-sk-line cx-sk-line--short cx-sk-shimmer" />
+          <div className="cx-sk-block cx-sk-shimmer" />
         </div>
       ) : null}
     </>
@@ -503,8 +453,7 @@ export function MemoryInspector({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: reduced ? 0.08 : 0.22, ease: EASE_CINEMATIC }}
-          className="fixed inset-0 z-[58] backdrop-blur-[2px]"
-          style={{ background: "var(--scrim-bg)" }}
+          className="cx-scrim"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -525,7 +474,7 @@ export function MemoryInspector({
               ? { duration: 0.08 }
               : { duration: 0.34, ease: EASE_DRAWER }
           }
-          className="fixed inset-y-0 right-0 z-[60] flex w-[min(420px,94vw)] flex-col overflow-hidden border-l border-line-strong bg-coal shadow-lift"
+          className="cx-drawer"
         >
           {bodyContent}
         </motion.aside>
@@ -547,7 +496,7 @@ export function MemoryInspector({
           dragElastic={{ top: 0.06, bottom: 0.45 }}
           onDragEnd={handleDragEnd}
           style={{ bottom: "var(--kb, 0px)" }}
-          className="fixed inset-x-0 bottom-0 z-[64] flex max-h-[88dvh] flex-col overflow-hidden rounded-t-[24px] border-t border-line-strong bg-coal shadow-lift"
+          className="cx-sheet cx-sheet--inspector"
         >
           {bodyContent}
         </motion.aside>

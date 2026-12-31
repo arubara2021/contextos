@@ -17,6 +17,7 @@ interface DiveTopBarProps {
   offline: boolean;
   loading: boolean;
   onSelectModel: (key: string) => void;
+  contextCount?: number;
 }
 
 export function DiveTopBar({
@@ -32,22 +33,13 @@ export function DiveTopBar({
   offline,
   loading,
   onSelectModel,
+  contextCount = 0,
 }: DiveTopBarProps) {
   return (
-    <header
-      className={cn(
-        "relative z-10 flex min-h-[54px] flex-none items-center gap-1.5 border-b border-[#03122B]/10 bg-[#FAF6EF] px-2.5 py-2 dark:border-[#E2D1BD]/10 dark:bg-[#07172E] md:min-h-[60px] md:gap-3 md:px-5",
-        !hasTopBanner && "pt-[max(0.5rem,env(safe-area-inset-top))]"
-      )}
-    >
+    <header className={cn("dive-top", hasTopBanner && "has-banner")}>
       <button
         type="button"
-        className={cn(
-          "grid h-9 w-9 flex-none place-items-center rounded-[10px] border transition-[transform,background-color,border-color,color] duration-150 ease-out-expo active:scale-[0.96] touch-manipulation",
-          historyOpen
-            ? "border-[#8C652D]/30 bg-[#8C652D]/10 text-[#8C652D] dark:border-[#C8A97E]/35 dark:bg-[#C8A97E]/15 dark:text-[#C8A97E]"
-            : "border-transparent text-[#344156] hover:bg-[#03122B]/5 hover:text-[#03122B] dark:text-[#C8BFAE] dark:hover:bg-[#F4EFE6]/10 dark:hover:text-[#F4EFE6]"
-        )}
+        className={cn("dive-icon-btn", historyOpen && "is-active")}
         onClick={onToggleHistory}
         aria-label={historyOpen ? "Hide conversations" : "Show conversations"}
         aria-expanded={historyOpen}
@@ -56,16 +48,14 @@ export function DiveTopBar({
         <Icon name="panel" size={17} />
       </button>
 
-      <h2 className="min-w-0 flex-1 truncate font-display text-[15px] font-semibold tracking-[-0.015em] text-[#03122B] dark:text-[#F4EFE6] md:text-[16px]">
-        {sessionTitle}
-      </h2>
+      <div className="dive-top-title-block">
+        <h2 className="dive-top-title">{sessionTitle}</h2>
+        <span className="dive-top-sub">Reading room</span>
+      </div>
 
-      <div className="ml-auto flex flex-none items-center gap-1 md:gap-2">
-        <span className="inline-flex lg:hidden">
-          <ThemeToggle
-            variant="icon"
-            className="h-9 w-9 min-h-[36px] min-w-[36px] rounded-[10px] border border-[#03122B]/15 bg-white text-[#03122B] shadow-none hover:bg-[#F4EEE4] dark:border-[#E2D1BD]/20 dark:bg-[#0A1D3A] dark:text-[#F4EFE6] dark:hover:bg-[#11284B]"
-          />
+      <div className="dive-top-actions">
+        <span className="dive-top-theme">
+          <ThemeToggle variant="icon" className="dive-icon-btn" />
         </span>
 
         <ModelSelector
@@ -79,18 +69,18 @@ export function DiveTopBar({
 
         <button
           type="button"
-          className={cn(
-            "grid h-9 w-9 flex-none place-items-center rounded-[10px] border transition-[transform,background-color,border-color,color] duration-150 ease-out-expo active:scale-[0.96] touch-manipulation",
-            stripOpen
-              ? "border-[#8C652D]/30 bg-[#8C652D]/10 text-[#8C652D] dark:border-[#C8A97E]/35 dark:bg-[#C8A97E]/15 dark:text-[#C8A97E]"
-              : "border-transparent text-[#344156] hover:bg-[#03122B]/5 hover:text-[#03122B] dark:text-[#C8BFAE] dark:hover:bg-[#F4EFE6]/10 dark:hover:text-[#F4EFE6]"
-          )}
+          className={cn("dive-icon-btn", stripOpen && "is-active")}
           onClick={onToggleStrip}
           aria-label="Active context"
           aria-expanded={stripOpen}
           title="Active context"
         >
           <Icon name="graph" size={17} />
+          {contextCount > 0 && (
+            <span className="dive-ctx-badge" aria-hidden="true">
+              {contextCount > 99 ? "99+" : contextCount}
+            </span>
+          )}
         </button>
       </div>
     </header>

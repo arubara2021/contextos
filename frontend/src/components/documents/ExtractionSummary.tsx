@@ -1,4 +1,5 @@
 import { formatMs } from "../../utils/format";
+import { Icon } from "../shared/Icon";
 import type { IngestionJobResult } from "../../types";
 
 interface ExtractionSummaryProps {
@@ -17,29 +18,23 @@ export function ExtractionSummary({ result }: ExtractionSummaryProps) {
   ];
 
   return (
-    <div className="mt-3 rounded-xl border border-moss/30 bg-moss/10 p-4">
-      <p className="mb-3 font-mono text-[12px] font-medium  tracking-[0.01em] text-moss">
-        Extraction complete
+    <div className="arc-extract">
+      <p className="arc-extract-head">
+        <Icon name="check" size={13} />
+        <span>Extraction complete</span>
       </p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="arc-extract-grid">
         {tiles.map((tile) => (
-          <div
-            key={tile.label}
-            className="rounded-xl border border-line bg-coal px-3 py-2.5"
-          >
-            <p className="font-display text-lg font-semibold leading-none text-ember tabular-nums">
-              {tile.value}
-            </p>
-            <p className="mt-1.5 font-mono text-[12px]  tracking-[0.01em] text-faint">
-              {tile.label}
-            </p>
+          <div key={tile.label} className="arc-extract-tile">
+            <p className="arc-extract-value">{tile.value}</p>
+            <p className="arc-extract-label">{tile.label}</p>
           </div>
         ))}
       </div>
       {result.errors.length > 0 && (
-        <div className="mt-3 space-y-1">
+        <div className="arc-extract-errors">
           {result.errors.map((errorMessage, index) => (
-            <p key={index} className="text-[12px] text-flare">
+            <p key={index} className="arc-alert">
               {errorMessage}
             </p>
           ))}
